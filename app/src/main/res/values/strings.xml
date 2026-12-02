@@ -113,4 +113,5 @@
     <string name="distance_out_of_range">Distance out of range</string>
     <string name="blocked_area">Blocked area</string>
     <string name="wrong_vehicle">Wrong vehicle type</string>
+    <string name="per_km_hour_rate">Per Km Hour Rate</string>
 </resources>

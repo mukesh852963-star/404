@@ -62,7 +62,7 @@
             android:layout_height="wrap_content"
             android:text="@string/yesterday"
             android:background="?attr/selectableItemBackgroundBorderless"
-            android:layoutEnd="@id/btn_today" />
+            android:layout_alignParentEnd="@id/btn_today" />
 
         <Button
             android:id="@+id/btn_7days"
@@ -70,7 +70,7 @@
             android:layout_height="wrap_content"
             android:text="@string/seven_days"
             android:background="?attr/selectableItemBackgroundBorderless"
-            android:layoutEnd="@id/btn_yesterday" />
+            android:layout_alignParentEnd="@id/btn_yesterday" />
     </LinearLayout>
 
     <!-- RecyclerView -->
