@@ -1,21 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="wrap_content"
-    android:layout_height="wrap_content">
+    android:id="@+id/overlay_root"
+    android:layout_width="44dp"
+    android:layout_height="44dp"
+    android:background="@drawable/bg_floating_circle"
+    android:clickable="true"
+    android:elevation="8dp"
+    android:focusable="false">
 
-    <ImageButton
-        android:id="@+id/btn_toggle_overlay"
-        android:layout_width="56dp"
-        android:layout_height="56dp"
-        android:background="@color/card_bg"
-        android:scaleType="centerInside"
-        android:src="@android:drawable/ic_menu_add" />
-
-    <View
-        android:id="@+id/status_dot"
-        android:layout_width="12dp"
-        android:layout_height="12dp"
-        android:layout_gravity="top|end"
-        android:background="@color/green_accept" />
+    <TextView
+        android:id="@+id/tv_overlay_state"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:clickable="false"
+        android:focusable="false"
+        android:gravity="center"
+        android:text="OFF"
+        android:textColor="#D97706"
+        android:textSize="12sp"
+        android:textStyle="bold" />
 
 </FrameLayout>

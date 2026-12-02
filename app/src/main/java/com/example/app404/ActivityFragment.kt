@@ -37,6 +37,7 @@ class ActivityFragment : Fragment() {
             adapter = BookingLogAdapter()
             binding.rvBookings.layoutManager = LinearLayoutManager(requireContext())
             binding.rvBookings.adapter = adapter
+            binding.rvBookings.visibility = View.VISIBLE
 
             binding.btnToday.setOnClickListener {
                 selectedDayOffset = 0
@@ -60,7 +61,7 @@ class ActivityFragment : Fragment() {
         }
     }
 
-    private fun getStartTimeSeconds(offsetDays: Int): Long {
+    private fun getStartTimeMillis(offsetDays: Int): Long {
         val cal = Calendar.getInstance()
         cal.set(Calendar.HOUR_OF_DAY, 0)
         cal.set(Calendar.MINUTE, 0)
@@ -69,7 +70,7 @@ class ActivityFragment : Fragment() {
         if (offsetDays != 0) {
             cal.add(Calendar.DAY_OF_YEAR, offsetDays)
         }
-        return cal.timeInMillis / 1000L
+        return cal.timeInMillis
     }
 
     private fun loadBookings() {
@@ -77,16 +78,21 @@ class ActivityFragment : Fragment() {
         collectJob = viewLifecycleOwner.lifecycleScope.launch {
             try {
                 val dao = AppDatabase.getInstance(requireContext()).bookingDao()
-                val startSec = getStartTimeSeconds(selectedDayOffset)
-                dao.getTodayFlow(startSec).collectLatest { all ->
+                dao.getAllFlow().collectLatest { allLogs ->
                     if (_binding == null) return@collectLatest
-                    val filtered = if (binding.rbRides.isChecked) {
-                        all
-                    } else {
-                        all.filter { it.status == "ACCEPTED" }
+                    val cutoffMs = getStartTimeMillis(selectedDayOffset)
+                    val dateFiltered = allLogs.filter { log ->
+                        val tsMs = if (log.timestamp < 10_000_000_000L) log.timestamp * 1000L else log.timestamp
+                        tsMs >= cutoffMs
                     }
+                    val finalList = if (binding.rbRides.isChecked) {
+                        dateFiltered
+                    } else {
+                        dateFiltered.filter { it.status == "ACCEPTED" }
+                    }
+                    binding.rvBookings.visibility = View.VISIBLE
                     @Suppress("UNCHECKED_CAST")
-                    adapter.submitList(filtered.toMutableList() as java.util.List<BookingLogEntity>)
+                    adapter.submitList(finalList.toMutableList() as java.util.List<BookingLogEntity>)
                 }
             } catch (e: Exception) {
                 e.printStackTrace()
