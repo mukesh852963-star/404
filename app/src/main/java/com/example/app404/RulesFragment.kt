@@ -28,8 +28,19 @@ class RulesFragment : Fragment() {
         binding = FragmentRulesBinding.inflate(inflater, container, false)
         rulesPrefs = RulesPrefs.create(requireContext())
 
-        initializeFields()
-        setListeners()
+        try {
+            initializeFields()
+            setListeners()
+        } catch (e: Exception) {
+            Toast.makeText(requireContext(), "Rules reset: ${e.message}", Toast.LENGTH_SHORT).show()
+            try {
+                requireContext().getSharedPreferences("rules_prefs", Context.MODE_PRIVATE).edit().clear().apply()
+                initializeFields()
+                setListeners()
+            } catch (ex: Exception) {
+                ex.printStackTrace()
+            }
+        }
         return binding.root
     }
 

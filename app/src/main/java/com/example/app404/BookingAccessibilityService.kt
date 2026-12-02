@@ -47,7 +47,7 @@ class BookingAccessibilityService : AccessibilityService() {
 
         if (System.currentTimeMillis() - lastBookingTime < 200L) return
 
-        val root = event.source ?: rootInActiveWindow ?: return
+        val root = event.source ?: rootInActiveWindow ?: windows?.lastOrNull { it.root != null }?.root ?: return
         val pkg = root.packageName?.toString() ?: return
         if (!isBookingApp(pkg)) return
 
