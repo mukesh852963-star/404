@@ -4,92 +4,97 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.Toast
 import androidx.fragment.app.Fragment
-import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
-import androidx.recyclerview.widget.RecyclerView
 import com.example.app404.databinding.FragmentActivityBinding
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.util.Calendar
 
 class ActivityFragment : Fragment() {
 
-    private lateinit var binding: FragmentActivityBinding
+    private var _binding: FragmentActivityBinding? = null
+    private val binding get() = _binding!!
     private lateinit var adapter: BookingLogAdapter
-    private var currentTime: String = "today"
+    private var selectedDayOffset = 0
 
     override fun onCreateView(
         inflater: LayoutInflater,
         container: ViewGroup?,
         savedInstanceState: Bundle?
     ): View {
-        binding = FragmentActivityBinding.inflate(inflater, container, false)
+        _binding = FragmentActivityBinding.inflate(inflater, container, false)
         return binding.root
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         try {
-        try {
+            adapter = BookingLogAdapter()
+            binding.rvBookings.layoutManager = LinearLayoutManager(requireContext())
+            binding.rvBookings.adapter = adapter
 
-        adapter = BookingLogAdapter()
-        binding.rvBookings.layoutManager = LinearLayoutManager(requireContext())
-        binding.rvBookings.adapter = adapter
+            binding.btnToday.setOnClickListener {
+                selectedDayOffset = 0
+                loadBookings()
+            }
+            binding.btnYesterday.setOnClickListener {
+                selectedDayOffset = -1
+                loadBookings()
+            }
+            binding.btn7days.setOnClickListener {
+                selectedDayOffset = -7
+                loadBookings()
+            }
+            binding.radioFilter.setOnCheckedChangeListener { _, _ ->
+                loadBookings()
+            }
 
-        binding.rbRides.setOnClickListener { loadBookings() }
-        binding.rbEarnings.setOnClickListener { loadBookings() }
-
-        binding.btnToday.setOnClickListener {
-            currentTime = "today"
             loadBookings()
-            binding.btnToday.setBackgroundResource(R.drawable.button_default_state)
-            binding.btnYesterday.setBackgroundResource(R.drawable.button_default_state)
-            binding.btn7days.setBackgroundResource(R.drawable.button_default_state)
-        }
-
-        binding.btnYesterday.setOnClickListener {
-            currentTime = "yesterday"
-            loadBookings()
-            binding.btnToday.setBackgroundResource(R.drawable.button_default_state)
-            binding.btnYesterday.setBackgroundResource(R.drawable.button_pressed_state)
-            binding.btn7days.setBackgroundResource(R.drawable.button_default_state)
-        }
-
-        binding.btn7days.setOnClickListener {
-            currentTime = "7days"
-            loadBookings()
-            binding.btnToday.setBackgroundResource(R.drawable.button_default_state)
-            binding.btnYesterday.setBackgroundResource(R.drawable.button_default_state)
-            binding.btn7days.setBackgroundResource(R.drawable.button_pressed_state)
-        }
-
-        loadBookings()
         } catch (e: Exception) {
-            android.widget.Toast.makeText(requireContext(), "Activity error: ${e.message}", android.widget.Toast.LENGTH_LONG).show()
+            Toast.makeText(requireContext(), "Activity error: ${e.message}", Toast.LENGTH_LONG).show()
         }
     }
 
+    private fun getStartTime(offsetDays: Int): Long {
+        val cal = Calendar.getInstance()
+        cal.set(Calendar.HOUR_OF_DAY, 0)
+        cal.set(Calendar.MINUTE, 0)
+        cal.set(Calendar.SECOND, 0)
+        cal.set(Calendar.MILLISECOND, 0)
+        if (offsetDays != 0) {
+            cal.add(Calendar.DAY_OF_YEAR, offsetDays)
+        }
+        return cal.timeInMillis
+    }
+
     private fun loadBookings() {
-        CoroutineScope(Dispatchers.IO).launch {
+        viewLifecycleOwner.lifecycleScope.launch {
             try {
-                try {
                 val dao = AppDatabase.getInstance(requireContext()).bookingDao()
-            val all = dao.getTodayFlow(System.currentTimeMillis() - 86400000).first()
-            adapter.submitList(ArrayList(all))
+                val startTime = getStartTime(selectedDayOffset)
+                val all = withContext(Dispatchers.IO) {
+                    dao.getTodayFlow(startTime).first()
+                }
+                val filtered = if (binding.rbRides.isChecked) {
+                    all
+                } else {
+                    all.filter { it.status == "ACCEPTED" }
+                }
+                adapter.submitList(filtered)
             } catch (e: Exception) {
                 e.printStackTrace()
             }
         }
     }
 
-    override fun onResume() {
-        super.onResume()
-        loadBookings()
-        } catch (e: Exception) {
-            android.widget.Toast.makeText(requireContext(), "Activity error: ${e.message}", android.widget.Toast.LENGTH_LONG).show()
-        }
+    override fun onDestroyView() {
+        super.onDestroyView()
+        _binding = null
     }
 
     companion object {
