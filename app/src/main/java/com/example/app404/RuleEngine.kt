@@ -1,7 +1,7 @@
 package com.example.app404
 class RuleEngine(private val prefs: RulesPrefs) {
     fun evaluate(b: ParsedBooking): String? {
-        val raw = b.rawText.lowercase()
+        val raw = (b.bookingType + " " + b.dropPickup).lowercase()
         val type = b.bookingType.lowercase()
         val isBike = type.contains("bike") || type.contains("moto")
         val isAuto = type.contains("auto")
@@ -44,9 +44,9 @@ class RuleEngine(private val prefs: RulesPrefs) {
         }
 
         if (prefs.extraTipEnabled() && prefs.minExtra() > 0) {
-            val plusIdx = b.rawText.indexOf('+')
+            val plusIdx = (b.bookingType + " " + b.dropPickup).indexOf('+')
             val tip = if (plusIdx >= 0) {
-                b.rawText.substring(plusIdx + 1).trim().trimStart('₹', ' ')
+                (b.bookingType + " " + b.dropPickup).substring(plusIdx + 1).trim().trimStart('₹', ' ')
                     .takeWhile { it.isDigit() || it == '.' }.toDoubleOrNull() ?: 0.0
             } else 0.0
             if (tip < prefs.minExtra()) return "Declined: Extra ₹$tip < ₹${prefs.minExtra()}"
