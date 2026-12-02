@@ -15,7 +15,7 @@
         android:id="@+id/status_dot"
         android:layout_width="12dp"
         android:layout_height="12dp"
-        android:layout_gravity="top_right"
+        android:layout_gravity="top|end"
         android:background="@color/green_accept" />
 
 </FrameLayout>
