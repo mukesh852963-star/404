@@ -1,202 +1,162 @@
 package com.example.app404
-
-import android.content.Context
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.widget.Button
-import android.widget.CheckBox
-import android.widget.EditText
-import android.widget.Toast
+import android.widget.*
 import androidx.fragment.app.Fragment
-import androidx.lifecycle.LifecycleObserver
-import androidx.lifecycle.Observer
-import androidx.lifecycle.OnLifecycleEvent
-import com.example.app404.databinding.FragmentRulesBinding
+import java.util.Locale
 
 class RulesFragment : Fragment() {
+    private lateinit var prefs: RulesPrefs
 
-    private lateinit var binding: FragmentRulesBinding
-    private lateinit var rulesPrefs: RulesPrefs
-
-    override fun onCreateView(
-        inflater: LayoutInflater,
-        container: ViewGroup?,
-        savedInstanceState: Bundle?
-    ): View {
-        try {
-            binding = FragmentRulesBinding.inflate(inflater, container, false)
-            rulesPrefs = RulesPrefs.create(requireContext())
-        } catch (e: Exception) {
-            val tv = android.widget.TextView(requireContext())
-            tv.text = "Rules UI Error: ${e.message}"
-            tv.setTextColor(android.graphics.Color.WHITE)
-            tv.setPadding(32, 32, 32, 32)
-            return tv
-        }
-
-        try {
-            initializeFields()
-            setListeners()
-        } catch (e: Exception) {
-            Toast.makeText(requireContext(), "Rules reset: ${e.message}", Toast.LENGTH_SHORT).show()
-            try {
-                requireContext().getSharedPreferences("rules_prefs", Context.MODE_PRIVATE).edit().clear().apply()
-                initializeFields()
-                setListeners()
-            } catch (ex: Exception) {
-                ex.printStackTrace()
-            }
-        }
-        return binding.root
+    override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View? {
+        return try { inflater.inflate(R.layout.fragment_rules, container, false) }
+        catch (t: Throwable) { TextView(requireContext()).apply { text = "Rules UI Error: ${t.message}"; setPadding(32, 64, 32, 32) } }
     }
 
-    private fun initializeFields() {
-        // Booking types
-        binding.chkBike.isChecked = rulesPrefs.bookingType() == "Bike" || rulesPrefs.bookingType() == "all"
-        binding.chkAuto.isChecked = rulesPrefs.bookingType() == "Auto"
-        binding.chkParcel.isChecked = rulesPrefs.bookingType() == "Parcel"
-        binding.chkCab.isChecked = rulesPrefs.bookingType() == "Cab"
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        super.onViewCreated(view, savedInstanceState)
+        prefs = RulesPrefs.create(requireContext())
 
-        // Boost/Saver
-        binding.chkBoost.isChecked = rulesPrefs.boostSaver() == "Boost"
+        val chkBike = view.findViewById<CheckBox>(R.id.chk_bike) ?: return
+        val chkAuto = view.findViewById<CheckBox>(R.id.chk_auto)
+        val chkParcel = view.findViewById<CheckBox>(R.id.chk_parcel)
+        val chkCab = view.findViewById<CheckBox>(R.id.chk_cab)
+        val swCabAc = view.findViewById<Switch>(R.id.sw_cab_ac)
+        val swCabEconomy = view.findViewById<Switch>(R.id.sw_cab_economy)
+        val swCabPremium = view.findViewById<Switch>(R.id.sw_cab_premium)
+        val swCabNonAc = view.findViewById<Switch>(R.id.sw_cab_non_ac)
+        val swCabPriority = view.findViewById<Switch>(R.id.sw_cab_priority)
+        val swCabAcPriority = view.findViewById<Switch>(R.id.sw_cab_ac_priority)
+        val swCabXl = view.findViewById<Switch>(R.id.sw_cab_xl)
+        val swCabIntercity = view.findViewById<Switch>(R.id.sw_cab_intercity)
+        val chkBoost = view.findViewById<Switch>(R.id.chk_boost)
+        val chkBina = view.findViewById<Switch>(R.id.chk_bina_label)
+        val etTripMin = view.findViewById<EditText>(R.id.et_trip_min)
+        val etTripMax = view.findViewById<EditText>(R.id.et_trip_max)
+        val seekTripMin = view.findViewById<SeekBar>(R.id.seek_trip_min)
+        val seekTripMax = view.findViewById<SeekBar>(R.id.seek_trip_max)
+        val tvTripRangeSub = view.findViewById<TextView>(R.id.tv_trip_range_sub)
+        val tvTripMinHint = view.findViewById<TextView>(R.id.tv_trip_min_hint)
+        val tvTripMaxHint = view.findViewById<TextView>(R.id.tv_trip_max_hint)
+        val etPickupMax = view.findViewById<EditText>(R.id.et_pickup_max)
+        val seekPickupMax = view.findViewById<SeekBar>(R.id.seek_pickup_max)
+        val tvPickupSub = view.findViewById<TextView>(R.id.tv_pickup_sub)
+        val tvPickupHint = view.findViewById<TextView>(R.id.tv_pickup_hint)
+        val chkKamai = view.findViewById<Switch>(R.id.chk_kamai_filter)
+        val etMinFare = view.findViewById<EditText>(R.id.et_min_fare)
+        val etMaxFare = view.findViewById<EditText>(R.id.et_max_fare)
+        val chkRate = view.findViewById<Switch>(R.id.chk_rate_filter)
+        val etMinPerKm = view.findViewById<EditText>(R.id.et_min_per_km)
+        val etRapidoRate = view.findViewById<EditText>(R.id.et_rapido_rate)
+        val etUberRate = view.findViewById<EditText>(R.id.et_uber_rate)
+        val etPorterRate = view.findViewById<EditText>(R.id.et_porter_rate)
+        val chkExtra = view.findViewById<Switch>(R.id.chk_extra_tip)
+        val etMinExtra = view.findViewById<EditText>(R.id.et_min_extra)
+        val chkGoTo = view.findViewById<Switch>(R.id.chk_go_to)
+        val etGoTo = view.findViewById<EditText>(R.id.et_go_to)
+        val swGoToAutoOff = view.findViewById<Switch>(R.id.sw_goto_auto_off)
+        val etGoToOverride = view.findViewById<EditText>(R.id.et_goto_override_km)
+        val chkBlocked = view.findViewById<Switch>(R.id.chk_blocked_areas)
+        val etBlockedPickup = view.findViewById<EditText>(R.id.et_blocked_pickup)
+        val etBlockedDrop = view.findViewById<EditText>(R.id.et_blocked_areas)
+        val chkMulti = view.findViewById<Switch>(R.id.chk_multiple_rides)
+        val rgDecline = view.findViewById<RadioGroup>(R.id.rg_decline_mode)
+        val chkFloating = view.findViewById<Switch>(R.id.chk_floating_button)
+        val chkVoice = view.findViewById<Switch>(R.id.chk_voice_announce)
+        val chkScreenOff = view.findViewById<Switch>(R.id.chk_screen_off_wake)
+        val seekStops = view.findViewById<SeekBar>(R.id.seek_extra_stops)
+        val tvStopsVal = view.findViewById<TextView>(R.id.tv_extra_stops_val)
 
-        // Bina label
-        binding.chkBinaLabel.isChecked = rulesPrefs.binaLabel()
+        fun loadValues() {
+            chkBike.isChecked = prefs.allowBike(); chkAuto.isChecked = prefs.allowAuto()
+            chkParcel.isChecked = prefs.allowParcel(); chkCab.isChecked = prefs.allowCab()
+            swCabAc.isChecked = prefs.allowCabAc(); swCabEconomy.isChecked = prefs.allowCabEconomy()
+            swCabPremium.isChecked = prefs.allowCabPremium(); swCabNonAc.isChecked = prefs.allowCabNonAc()
+            swCabPriority.isChecked = prefs.allowCabPriority(); swCabAcPriority.isChecked = prefs.allowCabAcPriority()
+            swCabXl.isChecked = prefs.allowCabXl(); swCabIntercity.isChecked = prefs.allowCabIntercity()
+            chkBoost.isChecked = prefs.allowBoost(); chkBina.isChecked = prefs.allowBinaLabel()
 
-        // Trip distance
-        binding.etTripMin.setText("${rulesPrefs.tripDistanceMin()} km")
-        binding.etTripMax.setText("${rulesPrefs.tripDistanceMax()} km")
+            val tMin = prefs.tripDistanceMin().toInt().coerceIn(0, 100)
+            val tMax = prefs.tripDistanceMax().toInt().coerceIn(0, 100)
+            etTripMin.setText(tMin.toString()); etTripMax.setText(tMax.toString())
+            seekTripMin.progress = tMin; seekTripMax.progress = tMax
+            tvTripRangeSub.text = "$tMin – $tMax km"
+            tvTripMinHint.text = "✓ Only rides longer than $tMin km will be taken"
+            tvTripMaxHint.text = "✓ Rides longer than $tMax km will be left"
 
-        // Pickup distance
-        binding.etPickupMax.setText("${rulesPrefs.pickupDistanceMax()} km")
+            val pMax = prefs.pickupDistanceMax()
+            etPickupMax.setText(String.format(Locale.US, "%.1f", pMax))
+            seekPickupMax.progress = (pMax * 10).toInt().coerceIn(0, 100)
+            tvPickupSub.text = "≤ ${String.format(Locale.US, "%.1f", pMax)} km"
+            tvPickupHint.text = "✓ Only pickups within ${String.format(Locale.US, "%.1f", pMax)} km will be taken"
 
-        // Kamai filter
-        binding.chkKamaiFilter.isChecked = rulesPrefs.isKamaiFilterEnabled()
-        binding.etMinFare.setText(rulesPrefs.minFare().toString())
-        binding.etMaxFare.setText(rulesPrefs.maxFare()?.toString().orEmpty())
-        binding.etFallbackMinKm.setText("${rulesPrefs.fallbackMinKm()} km")
-
-        // Per km / per hour
-        binding.chkRateFilter.isChecked = rulesPrefs.isPerKmToggle()
-        binding.etMinPerKm.setText(rulesPrefs.minPerKm().toString())
-        binding.etRapidoRate.setText(rulesPrefs.rapidoRate().toString())
-        binding.etUberRate.setText(rulesPrefs.uberRate().toString())
-        binding.etPorterRate.setText(rulesPrefs.porterRate().toString())
-
-        // Extra / Tip
-        binding.chkExtraTip.isChecked = rulesPrefs.isExtraToggle()
-        binding.etMinExtra.setText(rulesPrefs.minExtra().toString())
-
-        // Route & Areas
-        binding.chkGoTo.isChecked = rulesPrefs.goToKeywords().isNotEmpty()
-        binding.etGoTo.setText(rulesPrefs.goToKeywords())
-        binding.chkBlockedAreas.isChecked = rulesPrefs.blockedAreas().isNotEmpty()
-        binding.etBlockedAreas.setText(rulesPrefs.blockedAreas())
-        binding.chkMultipleRides.isChecked = rulesPrefs.isMultipleRides()
-
-        // Advanced
-        binding.chkFloatingButton.isChecked = rulesPrefs.isFloatingButtonEnabled()
-        binding.chkScreenOffWake.isChecked = rulesPrefs.isScreenOffWake()
-    }
-
-    private fun setListeners() {
-        // Save Rules button
-        binding.btnSaveRules.setOnClickListener {
-            saveRules()
+            chkKamai.isChecked = prefs.kamaiFilterEnabled()
+            etMinFare.setText(if (prefs.minFare() > 0) prefs.minFare().toInt().toString() else "")
+            etMaxFare.setText(if (prefs.maxFare() > 0) prefs.maxFare().toInt().toString() else "")
+            chkRate.isChecked = prefs.rateFilterEnabled()
+            etMinPerKm.setText(if (prefs.minPerKm() > 0) prefs.minPerKm().toString() else "")
+            etRapidoRate.setText(if (prefs.rapidoRate() > 0) prefs.rapidoRate().toString() else "")
+            etUberRate.setText(if (prefs.uberRate() > 0) prefs.uberRate().toString() else "")
+            etPorterRate.setText(if (prefs.porterRate() > 0) prefs.porterRate().toString() else "")
+            chkExtra.isChecked = prefs.extraTipEnabled()
+            etMinExtra.setText(if (prefs.minExtra() > 0) prefs.minExtra().toInt().toString() else "")
+            chkGoTo.isChecked = prefs.goToEnabled(); etGoTo.setText(prefs.goToAreas())
+            swGoToAutoOff.isChecked = prefs.goToAutoOff()
+            etGoToOverride.setText(if (prefs.goToOverrideKm() > 0) prefs.goToOverrideKm().toString() else "")
+            chkBlocked.isChecked = prefs.blockedAreasEnabled()
+            etBlockedPickup.setText(prefs.blockedPickupAreas()); etBlockedDrop.setText(prefs.blockedAreas())
+            chkMulti.isChecked = prefs.multipleRides()
+            when (prefs.declineMode()) { "blocking" -> rgDecline.check(R.id.rb_when_blocking); "now" -> rgDecline.check(R.id.rb_decline_now); else -> rgDecline.check(R.id.rb_let_expire) }
+            chkFloating.isChecked = prefs.floatingButton(); chkVoice.isChecked = prefs.voiceAnnounce()
+            chkScreenOff.isChecked = prefs.screenOffWake()
+            seekStops.progress = prefs.maxExtraStops().coerceIn(0, 5); tvStopsVal.text = seekStops.progress.toString()
         }
+        loadValues()
 
-        // Restore defaults
-        binding.btnRestoreDefaults.setOnClickListener {
-            restoreDefaults()
+        seekTripMin.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(sb: SeekBar?, p: Int, u: Boolean) { if (u) etTripMin.setText(p.toString()); tvTripMinHint.text = "✓ Only rides longer than $p km will be taken"; tvTripRangeSub.text = "$p – ${seekTripMax.progress} km" }
+            override fun onStartTrackingTouch(sb: SeekBar?) {}; override fun onStopTrackingTouch(sb: SeekBar?) {}
+        })
+        seekTripMax.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(sb: SeekBar?, p: Int, u: Boolean) { if (u) etTripMax.setText(p.toString()); tvTripMaxHint.text = "✓ Rides longer than $p km will be left"; tvTripRangeSub.text = "${seekTripMin.progress} – $p km" }
+            override fun onStartTrackingTouch(sb: SeekBar?) {}; override fun onStopTrackingTouch(sb: SeekBar?) {}
+        })
+        seekPickupMax.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(sb: SeekBar?, p: Int, u: Boolean) { val s = String.format(Locale.US, "%.1f", p / 10.0); if (u) etPickupMax.setText(s); tvPickupSub.text = "≤ $s km"; tvPickupHint.text = "✓ Only pickups within $s km will be taken" }
+            override fun onStartTrackingTouch(sb: SeekBar?) {}; override fun onStopTrackingTouch(sb: SeekBar?) {}
+        })
+        seekStops.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(sb: SeekBar?, p: Int, u: Boolean) { tvStopsVal.text = p.toString() }
+            override fun onStartTrackingTouch(sb: SeekBar?) {}; override fun onStopTrackingTouch(sb: SeekBar?) {}
+        })
+
+        view.findViewById<Button>(R.id.btn_add_goto).setOnClickListener { etGoTo.requestFocus() }
+        view.findViewById<Button>(R.id.btn_add_blocked_pickup).setOnClickListener { etBlockedPickup.requestFocus() }
+        view.findViewById<Button>(R.id.btn_add_blocked_drop).setOnClickListener { etBlockedDrop.requestFocus() }
+        view.findViewById<Button>(R.id.btn_restore_defaults).setOnClickListener { prefs.resetDefaults(); loadValues(); Toast.makeText(requireContext(), "Defaults restored", Toast.LENGTH_SHORT).show() }
+        view.findViewById<Button>(R.id.btn_save_rules).setOnClickListener {
+            prefs.setAllowBike(chkBike.isChecked); prefs.setAllowAuto(chkAuto.isChecked); prefs.setAllowParcel(chkParcel.isChecked); prefs.setAllowCab(chkCab.isChecked)
+            prefs.setAllowCabAc(swCabAc.isChecked); prefs.setAllowCabEconomy(swCabEconomy.isChecked); prefs.setAllowCabPremium(swCabPremium.isChecked); prefs.setAllowCabNonAc(swCabNonAc.isChecked)
+            prefs.setAllowCabPriority(swCabPriority.isChecked); prefs.setAllowCabAcPriority(swCabAcPriority.isChecked); prefs.setAllowCabXl(swCabXl.isChecked); prefs.setAllowCabIntercity(swCabIntercity.isChecked)
+            prefs.setAllowBoost(chkBoost.isChecked); prefs.setAllowBinaLabel(chkBina.isChecked)
+            prefs.setTripDistanceMin(etTripMin.text.toString().toDoubleOrNull() ?: 0.0)
+            prefs.setTripDistanceMax(etTripMax.text.toString().toDoubleOrNull() ?: 100.0)
+            prefs.setPickupDistanceMax(etPickupMax.text.toString().toDoubleOrNull() ?: 0.6)
+            prefs.setKamaiFilterEnabled(chkKamai.isChecked)
+            prefs.setMinFare(etMinFare.text.toString().toDoubleOrNull() ?: 0.0); prefs.setMaxFare(etMaxFare.text.toString().toDoubleOrNull() ?: 0.0)
+            prefs.setRateFilterEnabled(chkRate.isChecked)
+            prefs.setMinPerKm(etMinPerKm.text.toString().toDoubleOrNull() ?: 0.0); prefs.setRapidoRate(etRapidoRate.text.toString().toDoubleOrNull() ?: 0.0)
+            prefs.setUberRate(etUberRate.text.toString().toDoubleOrNull() ?: 0.0); prefs.setPorterRate(etPorterRate.text.toString().toDoubleOrNull() ?: 0.0)
+            prefs.setExtraTipEnabled(chkExtra.isChecked); prefs.setMinExtra(etMinExtra.text.toString().toDoubleOrNull() ?: 0.0)
+            prefs.setGoToEnabled(chkGoTo.isChecked); prefs.setGoToAreas(etGoTo.text.toString()); prefs.setGoToAutoOff(swGoToAutoOff.isChecked); prefs.setGoToOverrideKm(etGoToOverride.text.toString().toDoubleOrNull() ?: 0.0)
+            prefs.setBlockedAreasEnabled(chkBlocked.isChecked); prefs.setBlockedPickupAreas(etBlockedPickup.text.toString()); prefs.setBlockedAreas(etBlockedDrop.text.toString())
+            prefs.setMultipleRides(chkMulti.isChecked)
+            prefs.setDeclineMode(when (rgDecline.checkedRadioButtonId) { R.id.rb_when_blocking -> "blocking"; R.id.rb_decline_now -> "now"; else -> "expire" })
+            prefs.setFloatingButton(chkFloating.isChecked); prefs.setVoiceAnnounce(chkVoice.isChecked); prefs.setScreenOffWake(chkScreenOff.isChecked)
+            prefs.setMaxExtraStops(seekStops.progress)
+            Toast.makeText(requireContext(), "Rules Saved!", Toast.LENGTH_SHORT).show()
         }
-
-        // Checkbox listeners
-        binding.chkBike.setOnClickListener { /* handle */ }
-        binding.chkAuto.setOnClickListener { /* handle */ }
-        binding.chkParcel.setOnClickListener { /* handle */ }
-        binding.chkCab.setOnClickListener { /* handle */ }
-
-        binding.chkBoost.setOnClickListener { /* handle */ }
-        binding.chkBinaLabel.setOnClickListener { /* handle */ }
-
-        binding.chkKamaiFilter.setOnClickListener { /* handle */ }
-        binding.chkRateFilter.setOnClickListener { /* handle */ }
-        binding.chkExtraTip.setOnClickListener { /* handle */ }
-
-        binding.chkGoTo.setOnClickListener { /* handle */ }
-        binding.chkBlockedAreas.setOnClickListener { /* handle */ }
-        binding.chkMultipleRides.setOnClickListener { /* handle */ }
-
-        binding.chkFloatingButton.setOnClickListener { /* handle */ }
-        binding.chkScreenOffWake.setOnClickListener { /* handle */ }
-    }
-
-    private fun saveRules() {
-        val type = when {
-            binding.chkCab.isChecked -> "Cab"
-            binding.chkParcel.isChecked -> "Parcel"
-            binding.chkAuto.isChecked -> "Auto"
-            binding.chkBike.isChecked -> "Bike"
-            else -> "Bike"
-        }
-        rulesPrefs.saveString("pref_booking_type", type)
-        rulesPrefs.saveTripDistanceMin(binding.etTripMin.text.toString())
-        rulesPrefs.saveTripDistanceMax(binding.etTripMax.text.toString())
-        rulesPrefs.savePickupDistanceMax(binding.etPickupMax.text.toString())
-        rulesPrefs.saveMinFare(binding.etMinFare.text.toString())
-        rulesPrefs.saveMaxFare(binding.etMaxFare.text.toString())
-        rulesPrefs.saveFallbackMinKm(binding.etFallbackMinKm.text.toString())
-        rulesPrefs.savePerKmToggle(binding.chkRateFilter.isChecked.toString())
-        rulesPrefs.saveMinPerKm(binding.etMinPerKm.text.toString())
-        rulesPrefs.saveRapidoRate(binding.etRapidoRate.text.toString())
-        rulesPrefs.saveUberRate(binding.etUberRate.text.toString())
-        rulesPrefs.savePorterRate(binding.etPorterRate.text.toString())
-        rulesPrefs.saveExtraToggle(binding.chkExtraTip.isChecked.toString())
-        rulesPrefs.saveMinExtra(binding.etMinExtra.text.toString())
-        rulesPrefs.saveGoToKeywords(binding.etGoTo.text.toString())
-        rulesPrefs.saveBlockedAreas(binding.etBlockedAreas.text.toString())
-        rulesPrefs.saveMultipleRides(binding.chkMultipleRides.isChecked.toString())
-        rulesPrefs.saveFloatingButton(binding.chkFloatingButton.isChecked.toString())
-        rulesPrefs.saveScreenOffWake(binding.chkScreenOffWake.isChecked.toString())
-        rulesPrefs.saveBoostSaver(binding.chkBoost.isChecked.toString())
-        rulesPrefs.saveBinaLabel(binding.chkBinaLabel.isChecked.toString())
-
-        Toast.makeText(requireContext(), "Rules saved", Toast.LENGTH_SHORT).show()
-    }
-
-    private fun restoreDefaults() {
-        binding.chkBike.isChecked = true
-        binding.chkAuto.isChecked = false
-        binding.chkParcel.isChecked = false
-        binding.chkCab.isChecked = false
-        binding.chkBoost.isChecked = false
-        binding.chkBinaLabel.isChecked = false
-        binding.etTripMin.setText("0.5 km")
-        binding.etTripMax.setText("80 km")
-        binding.etPickupMax.setText("1.2 km")
-        binding.etMinFare.setText("70")
-        binding.etMaxFare.setText("")
-        binding.etFallbackMinKm.setText("0.1 km")
-        binding.chkRateFilter.isChecked = false
-        binding.etMinPerKm.setText("2")
-        binding.etRapidoRate.setText("")
-        binding.etUberRate.setText("")
-        binding.etPorterRate.setText("")
-        binding.chkExtraTip.isChecked = false
-        binding.etMinExtra.setText("0")
-        binding.chkGoTo.isChecked = false
-        binding.etGoTo.setText("Sector 62, Botanical Garden, Pari Chowk")
-        binding.chkBlockedAreas.isChecked = false
-        binding.etBlockedAreas.setText("")
-        binding.chkMultipleRides.isChecked = false
-        binding.chkFloatingButton.isChecked = true
-        binding.chkScreenOffWake.isChecked = false
-        Toast.makeText(requireContext(), "Defaults restored", Toast.LENGTH_SHORT).show()
-    }
-
-    companion object {
-        fun newInstance(): RulesFragment = RulesFragment()
     }
 }

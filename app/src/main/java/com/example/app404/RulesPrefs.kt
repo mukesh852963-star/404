@@ -1,162 +1,96 @@
 package com.example.app404
-
 import android.content.Context
 import android.content.SharedPreferences
 
-class RulesPrefs(private val sharedPrefs: SharedPreferences) {
-
-    private val TYPE_KEY = "booking_type"
-    private val DISTANCE_MIN_KEY = "trip_distance_min"
-    private val DISTANCE_MAX_KEY = "trip_distance_max"
-    private val PICKUP_MAX_KEY = "pickup_distance_max"
-    private val KAMAI_MIN_KEY = "min_fare"
-    private val KAMAI_MAX_KEY = "max_fare"
-    private val KAMAI_TOGGLE_KEY = "kamai_toggle"
-    private val FALLBACK_MIN_KEY = "fallback_min_km"
-    private val PER_KM_TOGGLE_KEY = "per_km_toggle"
-    private val MIN_PER_KM_KEY = "min_per_km"
-    private val RAPI_DO_RATE_KEY = "rapido_rate"
-    private val UBER_RATE_KEY = "uber_rate"
-    private val PORTER_RATE_KEY = "porter_rate"
-    private val EXTRA_TOGGLE_KEY = "extra_toggle"
-    private val MIN_EXTRA_KEY = "min_extra"
-    private val GO_TO_KEY = "go_to_keywords"
-    private val BLOCKED_AREAS_KEY = "blocked_areas"
-    private val MULTIPLE_RIDES_KEY = "multiple_rides"
-    private val FLOATING_BUTTON_KEY = "floating_button"
-    private val SCREEN_OFF_KEY = "screen_off_wake"
-    private val BOOST_KEY = "boost_saver"
-    private val BINA_LABEL_KEY = "bina_label"
-    private val ENGINE_KEY = "engine_enabled"
-    private val MODE_KEY = "service_mode"
-
-    private val defaultValues = mapOf(
-        TYPE_KEY to "Bike",
-        DISTANCE_MIN_KEY to "0.5",
-        DISTANCE_MAX_KEY to "80",
-        PICKUP_MAX_KEY to "1.2",
-        KAMAI_MIN_KEY to "70",
-        KAMAI_MAX_KEY to "",
-        KAMAI_TOGGLE_KEY to "false",
-        FALLBACK_MIN_KEY to "0.1",
-        PER_KM_TOGGLE_KEY to "false",
-        MIN_PER_KM_KEY to "2",
-        RAPI_DO_RATE_KEY to "",
-        UBER_RATE_KEY to "",
-        PORTER_RATE_KEY to "",
-        EXTRA_TOGGLE_KEY to "false",
-        MIN_EXTRA_KEY to "0",
-        GO_TO_KEY to "Sector 62, Botanical Garden, Pari Chowk",
-        BLOCKED_AREAS_KEY to "",
-        MULTIPLE_RIDES_KEY to "false",
-        FLOATING_BUTTON_KEY to "true",
-        SCREEN_OFF_KEY to "false",
-        BOOST_KEY to "all",
-        BINA_LABEL_KEY to "false",
-        ENGINE_KEY to "false",
-        MODE_KEY to "monitor"
-    )
-
-    private fun get(key: String): String {
-        return sharedPrefs.getString(key, defaultValues[key] ?: defaultValues[key]!!.toString()) ?: ""
-    }
-
-    private fun save(key: String, value: String) {
-        sharedPrefs.edit().putString(key, value).apply()
-    }
-
-    fun bookingType(): String = get(TYPE_KEY)
-
-    fun tripDistanceMin(): Double = get(DISTANCE_MIN_KEY).toDoubleOrNull() ?: 0.5
-    fun tripDistanceMax(): Double = get(DISTANCE_MAX_KEY).toDoubleOrNull() ?: 80.0
-    fun pickupDistanceMax(): Double = get(PICKUP_MAX_KEY).toDoubleOrNull() ?: 1.2
-
-    fun isKamaiFilterEnabled(): Boolean = get(KAMAI_TOGGLE_KEY).toBoolean()
-    fun minFare(): Double = get(KAMAI_MIN_KEY).toDoubleOrNull() ?: 70.0
-    fun maxFare(): Double? = get(KAMAI_MAX_KEY).toDoubleOrNull()
-    fun fallbackMinKm(): Double = get(FALLBACK_MIN_KEY).toDoubleOrNull() ?: 0.1
-
-    fun isPerKmToggle(): Boolean = get(PER_KM_TOGGLE_KEY).toBoolean()
-    fun minPerKm(): Double = get(MIN_PER_KM_KEY).toDoubleOrNull() ?: 2.0
-    fun rapidoRate(): Double = get(RAPI_DO_RATE_KEY).toDoubleOrNull() ?: 0.0
-    fun uberRate(): Double = get(UBER_RATE_KEY).toDoubleOrNull() ?: 0.0
-    fun porterRate(): Double = get(PORTER_RATE_KEY).toDoubleOrNull() ?: 0.0
-
-    fun isExtraToggle(): Boolean = get(EXTRA_TOGGLE_KEY).toBoolean()
-    fun minExtra(): Double = get(MIN_EXTRA_KEY).toDoubleOrNull() ?: 0.0
-
-    fun goToKeywords(): String = get(GO_TO_KEY)
-    fun blockedAreas(): String = get(BLOCKED_AREAS_KEY)
+class RulesPrefs(private val sp: SharedPreferences) {
+    fun allowBike(): Boolean = sp.getBoolean("allow_bike", true)
+    fun setAllowBike(v: Boolean) = sp.edit().putBoolean("allow_bike", v).apply()
+    fun allowAuto(): Boolean = sp.getBoolean("allow_auto", true)
+    fun setAllowAuto(v: Boolean) = sp.edit().putBoolean("allow_auto", v).apply()
+    fun allowParcel(): Boolean = sp.getBoolean("allow_parcel", true)
+    fun setAllowParcel(v: Boolean) = sp.edit().putBoolean("allow_parcel", v).apply()
+    fun allowCab(): Boolean = sp.getBoolean("allow_cab", true)
+    fun setAllowCab(v: Boolean) = sp.edit().putBoolean("allow_cab", v).apply()
+    fun allowCabAc(): Boolean = sp.getBoolean("cab_ac", true)
+    fun setAllowCabAc(v: Boolean) = sp.edit().putBoolean("cab_ac", v).apply()
+    fun allowCabEconomy(): Boolean = sp.getBoolean("cab_economy", true)
+    fun setAllowCabEconomy(v: Boolean) = sp.edit().putBoolean("cab_economy", v).apply()
+    fun allowCabPremium(): Boolean = sp.getBoolean("cab_premium", true)
+    fun setAllowCabPremium(v: Boolean) = sp.edit().putBoolean("cab_premium", v).apply()
+    fun allowCabNonAc(): Boolean = sp.getBoolean("cab_non_ac", true)
+    fun setAllowCabNonAc(v: Boolean) = sp.edit().putBoolean("cab_non_ac", v).apply()
+    fun allowCabPriority(): Boolean = sp.getBoolean("cab_priority", true)
+    fun setAllowCabPriority(v: Boolean) = sp.edit().putBoolean("cab_priority", v).apply()
+    fun allowCabAcPriority(): Boolean = sp.getBoolean("cab_ac_priority", true)
+    fun setAllowCabAcPriority(v: Boolean) = sp.edit().putBoolean("cab_ac_priority", v).apply()
+    fun allowCabXl(): Boolean = sp.getBoolean("cab_xl", true)
+    fun setAllowCabXl(v: Boolean) = sp.edit().putBoolean("cab_xl", v).apply()
+    fun allowCabIntercity(): Boolean = sp.getBoolean("cab_intercity", true)
+    fun setAllowCabIntercity(v: Boolean) = sp.edit().putBoolean("cab_intercity", v).apply()
+    fun allowBoost(): Boolean = sp.getBoolean("allow_boost", true)
+    fun setAllowBoost(v: Boolean) = sp.edit().putBoolean("allow_boost", v).apply()
+    fun allowBinaLabel(): Boolean = sp.getBoolean("allow_bina_label", true)
+    fun setAllowBinaLabel(v: Boolean) = sp.edit().putBoolean("allow_bina_label", v).apply()
+    fun tripDistanceMin(): Double = sp.getFloat("trip_min", 0f).toDouble()
+    fun setTripDistanceMin(v: Double) = sp.edit().putFloat("trip_min", v.toFloat()).apply()
+    fun tripDistanceMax(): Double = sp.getFloat("trip_max", 100f).toDouble()
+    fun setTripDistanceMax(v: Double) = sp.edit().putFloat("trip_max", v.toFloat()).apply()
+    fun pickupDistanceMax(): Double = sp.getFloat("pickup_max", 0.6f).toDouble()
+    fun setPickupDistanceMax(v: Double) = sp.edit().putFloat("pickup_max", v.toFloat()).apply()
+    fun kamaiFilterEnabled(): Boolean = sp.getBoolean("kamai_enabled", false)
+    fun setKamaiFilterEnabled(v: Boolean) = sp.edit().putBoolean("kamai_enabled", v).apply()
+    fun minFare(): Double = if (kamaiFilterEnabled()) sp.getFloat("min_fare", 0f).toDouble() else 0.0
+    fun setMinFare(v: Double) = sp.edit().putFloat("min_fare", v.toFloat()).apply()
+    fun maxFare(): Double = sp.getFloat("max_fare", 0f).toDouble()
+    fun setMaxFare(v: Double) = sp.edit().putFloat("max_fare", v.toFloat()).apply()
+    fun rateFilterEnabled(): Boolean = sp.getBoolean("rate_enabled", false)
+    fun setRateFilterEnabled(v: Boolean) = sp.edit().putBoolean("rate_enabled", v).apply()
+    fun minPerKm(): Double = sp.getFloat("min_per_km", 0f).toDouble()
+    fun setMinPerKm(v: Double) = sp.edit().putFloat("min_per_km", v.toFloat()).apply()
+    fun rapidoRate(): Double = sp.getFloat("rapido_rate", 0f).toDouble()
+    fun setRapidoRate(v: Double) = sp.edit().putFloat("rapido_rate", v.toFloat()).apply()
+    fun uberRate(): Double = sp.getFloat("uber_rate", 0f).toDouble()
+    fun setUberRate(v: Double) = sp.edit().putFloat("uber_rate", v.toFloat()).apply()
+    fun porterRate(): Double = sp.getFloat("porter_rate", 0f).toDouble()
+    fun setPorterRate(v: Double) = sp.edit().putFloat("porter_rate", v.toFloat()).apply()
+    fun extraTipEnabled(): Boolean = sp.getBoolean("extra_tip_enabled", false)
+    fun setExtraTipEnabled(v: Boolean) = sp.edit().putBoolean("extra_tip_enabled", v).apply()
+    fun minExtra(): Double = sp.getFloat("min_extra", 0f).toDouble()
+    fun setMinExtra(v: Double) = sp.edit().putFloat("min_extra", v.toFloat()).apply()
+    fun goToEnabled(): Boolean = sp.getBoolean("goto_enabled", false)
+    fun setGoToEnabled(v: Boolean) = sp.edit().putBoolean("goto_enabled", v).apply()
+    fun goToAreas(): String = sp.getString("goto_areas", "") ?: ""
+    fun setGoToAreas(v: String) = sp.edit().putString("goto_areas", v).apply()
+    fun goToAutoOff(): Boolean = sp.getBoolean("goto_auto_off", false)
+    fun setGoToAutoOff(v: Boolean) = sp.edit().putBoolean("goto_auto_off", v).apply()
+    fun goToOverrideKm(): Double = sp.getFloat("goto_override_km", 0f).toDouble()
+    fun setGoToOverrideKm(v: Double) = sp.edit().putFloat("goto_override_km", v.toFloat()).apply()
+    fun blockedAreasEnabled(): Boolean = sp.getBoolean("blocked_enabled", false)
+    fun setBlockedAreasEnabled(v: Boolean) = sp.edit().putBoolean("blocked_enabled", v).apply()
+    fun blockedPickupAreas(): String = sp.getString("blocked_pickup", "") ?: ""
+    fun setBlockedPickupAreas(v: String) = sp.edit().putString("blocked_pickup", v).apply()
+    fun blockedAreas(): String = sp.getString("blocked_areas", "") ?: ""
+    fun setBlockedAreas(v: String) = sp.edit().putString("blocked_areas", v).apply()
     fun isBlockedArea(text: String): Boolean {
-        val keywords = blockedAreas().split(",").map { it.trim().lowercase() }
-        return keywords.any { text.lowercase().contains(it) }
+        if (!blockedAreasEnabled()) return false
+        val low = text.lowercase()
+        val all = (blockedPickupAreas() + "," + blockedAreas()).split(",").map { it.trim().lowercase() }.filter { it.isNotEmpty() }
+        return all.any { low.contains(it) }
     }
-
-    fun isMultipleRides(): Boolean = get(MULTIPLE_RIDES_KEY).toBoolean()
-    fun isFloatingButtonEnabled(): Boolean = get(FLOATING_BUTTON_KEY).toBoolean()
-    fun isScreenOffWake(): Boolean = get(SCREEN_OFF_KEY).toBoolean()
-
-    fun boostSaver(): String = get(BOOST_KEY)
-    fun binaLabel(): Boolean = get(BINA_LABEL_KEY).toBoolean()
-
-    fun engineEnabled(): Boolean = get(ENGINE_KEY).toBoolean()
-    fun saveEngineEnabled(v: Boolean) { save(ENGINE_KEY, v.toString()) }
-
-    fun serviceMode(): String = get(MODE_KEY)
-    fun saveServiceMode(v: String) { save(MODE_KEY, v) }
-
-    fun saveString(key: String, value: String) {
-        val mappedKey = when (key) {
-            "pref_booking_type" -> TYPE_KEY
-            "pref_trip_distance_min" -> DISTANCE_MIN_KEY
-            "pref_trip_distance_max" -> DISTANCE_MAX_KEY
-            "pref_pickup_distance_max" -> PICKUP_MAX_KEY
-            "pref_min_fare" -> KAMAI_MIN_KEY
-            "pref_max_fare" -> KAMAI_MAX_KEY
-            "pref_fallback_min_km" -> FALLBACK_MIN_KEY
-            "pref_per_km_toggle" -> PER_KM_TOGGLE_KEY
-            "pref_min_per_km" -> MIN_PER_KM_KEY
-            "pref_rapido_rate" -> RAPI_DO_RATE_KEY
-            "pref_uber_rate" -> UBER_RATE_KEY
-            "pref_porter_rate" -> PORTER_RATE_KEY
-            "pref_extra_toggle" -> EXTRA_TOGGLE_KEY
-            "pref_min_extra" -> MIN_EXTRA_KEY
-            "pref_go_to_keywords" -> GO_TO_KEY
-            "pref_blocked_areas_keywords" -> BLOCKED_AREAS_KEY
-            "pref_multiple_rides" -> MULTIPLE_RIDES_KEY
-            "pref_floating_button" -> FLOATING_BUTTON_KEY
-            "pref_screen_off_wake" -> SCREEN_OFF_KEY
-            "pref_boost_saver" -> BOOST_KEY
-            "pref_bina_label" -> BINA_LABEL_KEY
-            else -> key
-        }
-        save(mappedKey, value)
-    }
-
-    fun saveTripDistanceMin(v: String) { save(DISTANCE_MIN_KEY, v) }
-    fun saveTripDistanceMax(v: String) { save(DISTANCE_MAX_KEY, v) }
-    fun savePickupDistanceMax(v: String) { save(PICKUP_MAX_KEY, v) }
-    fun saveMinFare(v: String) { save(KAMAI_MIN_KEY, v) }
-    fun saveMaxFare(v: String) { save(KAMAI_MAX_KEY, v) }
-    fun saveFallbackMinKm(v: String) { save(FALLBACK_MIN_KEY, v) }
-    fun savePerKmToggle(v: String) { save(PER_KM_TOGGLE_KEY, v) }
-    fun saveMinPerKm(v: String) { save(MIN_PER_KM_KEY, v) }
-    fun saveRapidoRate(v: String) { save(RAPI_DO_RATE_KEY, v) }
-    fun saveUberRate(v: String) { save(UBER_RATE_KEY, v) }
-    fun savePorterRate(v: String) { save(PORTER_RATE_KEY, v) }
-    fun saveExtraToggle(v: String) { save(EXTRA_TOGGLE_KEY, v) }
-    fun saveMinExtra(v: String) { save(MIN_EXTRA_KEY, v) }
-    fun saveGoToKeywords(v: String) { save(GO_TO_KEY, v) }
-    fun saveBlockedAreas(v: String) { save(BLOCKED_AREAS_KEY, v) }
-    fun saveMultipleRides(v: String) { save(MULTIPLE_RIDES_KEY, v) }
-    fun saveFloatingButton(v: String) { save(FLOATING_BUTTON_KEY, v) }
-    fun saveScreenOffWake(v: String) { save(SCREEN_OFF_KEY, v) }
-    fun saveBoostSaver(v: String) { save(BOOST_KEY, v) }
-    fun saveBinaLabel(v: String) { save(BINA_LABEL_KEY, v) }
-
+    fun multipleRides(): Boolean = sp.getBoolean("multiple_rides", false)
+    fun setMultipleRides(v: Boolean) = sp.edit().putBoolean("multiple_rides", v).apply()
+    fun declineMode(): String = sp.getString("decline_mode", "expire") ?: "expire"
+    fun setDeclineMode(v: String) = sp.edit().putString("decline_mode", v).apply()
+    fun floatingButton(): Boolean = sp.getBoolean("floating_btn", true)
+    fun setFloatingButton(v: Boolean) = sp.edit().putBoolean("floating_btn", v).apply()
+    fun voiceAnnounce(): Boolean = sp.getBoolean("voice_announce", true)
+    fun setVoiceAnnounce(v: Boolean) = sp.edit().putBoolean("voice_announce", v).apply()
+    fun screenOffWake(): Boolean = sp.getBoolean("screen_off_wake", false)
+    fun setScreenOffWake(v: Boolean) = sp.edit().putBoolean("screen_off_wake", v).apply()
+    fun maxExtraStops(): Int = sp.getInt("max_extra_stops", 2)
+    fun setMaxExtraStops(v: Int) = sp.edit().putInt("max_extra_stops", v).apply()
+    fun resetDefaults() { sp.edit().clear().apply() }
     companion object {
-        fun create(context: Context): RulesPrefs {
-            return RulesPrefs(context.getSharedPreferences("com.example.app404.rules", Context.MODE_PRIVATE))
-        }
+        fun create(context: Context): RulesPrefs = RulesPrefs(context.getSharedPreferences("com.example.app404.rules", Context.MODE_PRIVATE))
     }
 }

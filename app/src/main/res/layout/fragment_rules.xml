@@ -1,407 +1,310 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+<RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:fillViewport="true">
-
-    <LinearLayout
+    android:background="#0B0E14">
+    <ScrollView
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="vertical"
-        android:padding="16dp">
-
-        <!-- Booking Types -->
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="Booking Types"
-            android:textColor="@color/text_primary"
-            android:textSize="16sp"
-            android:textStyle="bold" />
-
-        <LinearLayout
-            android:id="@+id/booking_type_container"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:stretchColumns="*">
-
-            <CheckBox
-                android:id="@+id/chk_bike"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/booking_type_bike" />
-
-            <CheckBox
-                android:id="@+id/chk_auto"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/booking_type_auto" />
-
-            <CheckBox
-                android:id="@+id/chk_parcel"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/booking_type_parcel" />
-
-            <CheckBox
-                android:id="@+id/chk_cab"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/booking_type_cab" />
-        </LinearLayout>
-
-        <!-- Boost/Saver and Bina label -->
+        android:layout_height="match_parent"
+        android:layout_above="@+id/save_bar"
+        android:fillViewport="true">
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:orientation="horizontal">
-
-            <CheckBox
-                android:id="@+id/chk_boost"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/boost_saver" />
-
-            <CheckBox
-                android:id="@+id/chk_bina_label"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="@string/bin_label" />
-        </LinearLayout>
-
-        <!-- Trip distance -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:orientation="horizontal">
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/trip_distance" />
-            <EditText
-                android:id="@+id/et_trip_min"
-                android:layout_width="80dp"
-                android:layout_height="wrap_content"
-                android:inputType="numberDecimal"
-                android:text="@string/trip_distance_min_default" />
-            <TextView
-                android:layout_width="8dp"
-                android:layout_height="wrap_content" />
-            <EditText
-                android:id="@+id/et_trip_max"
-                android:layout_width="80dp"
-                android:layout_height="wrap_content"
-                android:inputType="numberDecimal"
-                android:text="@string/trip_distance_max_default" />
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="km" />
-        </LinearLayout>
-
-        <!-- Pickup distance -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:orientation="horizontal">
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/pickup_distance" />
-            <EditText
-                android:id="@+id/et_pickup_max"
-                android:layout_width="80dp"
-                android:layout_height="wrap_content"
-                android:inputType="numberDecimal"
-                android:text="@string/pickup_distance_default" />
-            <TextView
-                android:layout_width="8dp"
-                android:layout_height="wrap_content" />
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="km"
-                android:textColor="@color/text_secondary" />
-        </LinearLayout>
-
-        <!-- Kamai filter -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:orientation="vertical">
-
-            <CheckBox
-                android:id="@+id/chk_kamai_filter"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/kamai_filter" />
-
-            <LinearLayout
-                android:id="@+id/kamai_filter_fields"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:orientation="horizontal">
-
-                <EditText
-                    android:id="@+id/et_min_fare"
-                    android:layout_width="80dp"
-                    android:layout_height="wrap_content"
-                    android:inputType="numberDecimal"
-                    android:text="70" />
-                <TextView
-                    android:layout_width="8dp"
-                    android:layout_height="wrap_content"
-                    android:text="₹" />
-                <EditText
-                    android:id="@+id/et_max_fare"
-                    android:layout_width="80dp"
-                    android:layout_height="wrap_content"
-                    android:inputType="numberDecimal"
-                    android:text="" />
-                <TextView
-                    android:layout_width="8dp"
-                    android:layout_height="wrap_content"
-                    android:text="₹" />
-            </LinearLayout>
-
+            android:orientation="vertical"
+            android:padding="16dp">
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
+                android:gravity="center_vertical"
                 android:orientation="horizontal">
-
-                <EditText
-                    android:id="@+id/et_fallback_min_km"
-                    android:layout_width="80dp"
-                    android:layout_height="wrap_content"
-                    android:inputType="numberDecimal"
-                    android:text="@string/fallback_min_km_default" />
                 <TextView
-                    android:layout_width="8dp"
+                    android:layout_width="44dp"
+                    android:layout_height="44dp"
+                    android:background="@drawable/bg_blue_pill"
+                    android:gravity="center"
+                    android:text="☰"
+                    android:textColor="#6BA5FF"
+                    android:textSize="20sp"
+                    android:textStyle="bold" />
+                <LinearLayout
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:text="km"
-                    android:textColor="@color/text_secondary" />
+                    android:layout_marginStart="12dp"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Rules"
+                        android:textColor="#FFFFFF"
+                        android:textSize="22sp"
+                        android:textStyle="bold" />
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Nothing here takes effect until you save."
+                        android:textColor="#8E98A8"
+                        android:textSize="12sp" />
+                </LinearLayout>
             </LinearLayout>
-        </LinearLayout>
-
-        <!-- Per km / per hour rate -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:orientation="vertical">
-
-            <CheckBox
-                android:id="@+id/chk_rate_filter"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/per_km_hour_rate" />
-
-            <LinearLayout
-                android:id="@+id/rate_override_fields"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:orientation="horizontal">
-
-                <EditText
-                    android:id="@+id/et_min_per_km"
-                    android:layout_width="60dp"
-                    android:layout_height="wrap_content"
-                    android:inputType="numberDecimal"
-                    android:text="2" />
-                <TextView
-                    android:layout_width="4dp"
-                    android:layout_height="wrap_content"
-                    android:text="₹/km" />
-                <EditText
-                    android:id="@+id/et_rapido_rate"
-                    android:layout_width="60dp"
-                    android:layout_height="wrap_content"
-                    android:inputType="numberDecimal"
-                    android:text="" />
-                <TextView
-                    android:layout_width="4dp"
-                    android:layout_height="wrap_content"
-                    android:text="₹/km" />
-                <EditText
-                    android:id="@+id/et_uber_rate"
-                    android:layout_width="60dp"
-                    android:layout_height="wrap_content"
-                    android:inputType="numberDecimal"
-                    android:text="" />
-                <TextView
-                    android:layout_width="4dp"
-                    android:layout_height="wrap_content"
-                    android:text="₹/km" />
-                <EditText
-                    android:id="@+id/et_porter_rate"
-                    android:layout_width="60dp"
-                    android:layout_height="wrap_content"
-                    android:inputType="numberDecimal"
-                    android:text="" />
-                <TextView
-                    android:layout_width="4dp"
-                    android:layout_height="wrap_content"
-                    android:text="₹/km" />
-            </LinearLayout>
-        </LinearLayout>
-
-        <!-- Extra / Tip filter -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:orientation="vertical">
-
-            <CheckBox
-                android:id="@+id/chk_extra_tip"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/extra_tip_filter" />
-
-            <LinearLayout
-                android:id="@+id/extra_tip_fields"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:orientation="horizontal">
-
-                <EditText
-                    android:id="@+id/et_min_extra"
-                    android:layout_width="80dp"
-                    android:layout_height="wrap_content"
-                    android:inputType="numberDecimal"
-                    android:text="0" />
-                <TextView
-                    android:layout_width="8dp"
-                    android:layout_height="wrap_content"
-                    android:text="₹" />
-            </LinearLayout>
-        </LinearLayout>
-
-        <!-- Route & Areas -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:orientation="vertical">
-
             <TextView
-                android:layout_width="match_parent"
+                android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Route &amp; Areas"
-                android:textColor="@color/text_primary"
-                android:textSize="16sp"
+                android:layout_marginTop="14dp"
+                android:text="Which rule decides?  ⓘ"
+                android:textColor="#C8D1E0"
+                android:textSize="13sp"
                 android:textStyle="bold" />
-
-            <!-- Go To -->
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="18dp"
+                android:layout_marginBottom="8dp"
+                android:text="WHICH RIDES"
+                android:textColor="#7E8899"
+                android:textSize="11sp"
+                android:textStyle="bold" />
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:orientation="horizontal">
-
-                <CheckBox
-                    android:id="@+id/chk_go_to"
+                android:background="@drawable/bg_rule_card"
+                android:orientation="vertical"
+                android:padding="14dp">
+                <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="@string/go_to" />
-
-                <EditText
-                    android:id="@+id/et_go_to"
-                    android:layout_width="0dp"
+                    android:text="Booking types  ⓘ"
+                    android:textColor="#FFFFFF"
+                    android:textSize="15sp"
+                    android:textStyle="bold" />
+                <TextView
+                    android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:inputType="text"
-                    android:text="Sector 62, Botanical Garden, Pari Chowk" />
+                    android:layout_marginTop="2dp"
+                    android:text="Bike · Auto · Parcel · Cab · Boost/Saver"
+                    android:textColor="#8E98A8"
+                    android:textSize="12sp" />
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:orientation="horizontal">
+                    <CheckBox
+                        android:id="@+id/chk_bike"
+                        android:layout_width="0dp"
+                        android:layout_height="48dp"
+                        android:layout_marginEnd="6dp"
+                        android:layout_weight="1"
+                        android:background="@drawable/bg_type_tile"
+                        android:buttonTint="#6BA5FF"
+                        android:paddingStart="12dp"
+                        android:text="Bike"
+                        android:textColor="#FFFFFF"
+                        android:textStyle="bold" />
+                    <CheckBox
+                        android:id="@+id/chk_auto"
+                        android:layout_width="0dp"
+                        android:layout_height="48dp"
+                        android:layout_marginStart="6dp"
+                        android:layout_weight="1"
+                        android:background="@drawable/bg_type_tile"
+                        android:buttonTint="#6BA5FF"
+                        android:paddingStart="12dp"
+                        android:text="Auto"
+                        android:textColor="#FFFFFF"
+                        android:textStyle="bold" />
+                </LinearLayout>
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:orientation="horizontal">
+                    <CheckBox
+                        android:id="@+id/chk_parcel"
+                        android:layout_width="0dp"
+                        android:layout_height="48dp"
+                        android:layout_marginEnd="6dp"
+                        android:layout_weight="1"
+                        android:background="@drawable/bg_type_tile"
+                        android:buttonTint="#6BA5FF"
+                        android:paddingStart="12dp"
+                        android:text="Parcel"
+                        android:textColor="#FFFFFF"
+                        android:textStyle="bold" />
+                    <CheckBox
+                        android:id="@+id/chk_cab"
+                        android:layout_width="0dp"
+                        android:layout_height="48dp"
+                        android:layout_marginStart="6dp"
+                        android:layout_weight="1"
+                        android:background="@drawable/bg_type_tile"
+                        android:buttonTint="#6BA5FF"
+                        android:paddingStart="12dp"
+                        android:text="Cab"
+                        android:textColor="#FFFFFF"
+                        android:textStyle="bold" />
+                </LinearLayout>
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:background="@drawable/bg_rule_subcard"
+                    android:orientation="vertical"
+                    android:padding="12dp">
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginBottom="8dp"
+                        android:text="Which cabs do you take?  ⓘ"
+                        android:textColor="#E2E8F0"
+                        android:textSize="13sp"
+                        android:textStyle="bold" />
+                    <Switch android:id="@+id/sw_cab_ac" android:layout_width="match_parent" android:layout_height="40dp" android:text="Cab / Cab AC" android:textColor="#FFFFFF" android:thumbTint="#6BA5FF" android:trackTint="#2D4A7C" />
+                    <Switch android:id="@+id/sw_cab_economy" android:layout_width="match_parent" android:layout_height="40dp" android:text="Cab Economy" android:textColor="#FFFFFF" android:thumbTint="#6BA5FF" android:trackTint="#2D4A7C" />
+                    <Switch android:id="@+id/sw_cab_premium" android:layout_width="match_parent" android:layout_height="40dp" android:text="Cab Premium" android:textColor="#FFFFFF" android:thumbTint="#6BA5FF" android:trackTint="#2D4A7C" />
+                    <Switch android:id="@+id/sw_cab_non_ac" android:layout_width="match_parent" android:layout_height="40dp" android:text="Cab Non AC" android:textColor="#FFFFFF" android:thumbTint="#6BA5FF" android:trackTint="#2D4A7C" />
+                    <Switch android:id="@+id/sw_cab_priority" android:layout_width="match_parent" android:layout_height="40dp" android:text="Cab Priority" android:textColor="#FFFFFF" android:thumbTint="#6BA5FF" android:trackTint="#2D4A7C" />
+                    <Switch android:id="@+id/sw_cab_ac_priority" android:layout_width="match_parent" android:layout_height="40dp" android:text="Cab AC Priority" android:textColor="#FFFFFF" android:thumbTint="#6BA5FF" android:trackTint="#2D4A7C" />
+                    <Switch android:id="@+id/sw_cab_xl" android:layout_width="match_parent" android:layout_height="40dp" android:text="Cab XL" android:textColor="#FFFFFF" android:thumbTint="#6BA5FF" android:trackTint="#2D4A7C" />
+                    <Switch android:id="@+id/sw_cab_intercity" android:layout_width="match_parent" android:layout_height="40dp" android:text="Intercity cab rides  ⓘ" android:textColor="#FFFFFF" android:thumbTint="#6BA5FF" android:trackTint="#2D4A7C" />
+                </LinearLayout>
+                <Switch android:id="@+id/chk_boost" android:layout_width="match_parent" android:layout_height="46dp" android:layout_marginTop="10dp" android:text="Boost / Saver  ⓘ" android:textColor="#FFFFFF" android:textStyle="bold" android:thumbTint="#6BA5FF" android:trackTint="#2D4A7C" />
+                <Switch android:id="@+id/chk_bina_label" android:layout_width="match_parent" android:layout_height="46dp" android:text="Bina label wali bookings  ⓘ" android:textColor="#FFFFFF" android:textStyle="bold" android:thumbTint="#6BA5FF" android:trackTint="#2D4A7C" />
             </LinearLayout>
-
-            <!-- Jahan nahi jaana -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:orientation="horizontal">
-
-                <CheckBox
-                    android:id="@+id/chk_blocked_areas"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="@string/jahan_nahi_jaana" />
-
-                <EditText
-                    android:id="@+id/et_blocked_areas"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:inputType="text"
-                    android:text="Sector 61, Market Area" />
+                android:layout_marginTop="12dp"
+                android:background="@drawable/bg_rule_card"
+                android:orientation="vertical"
+                android:padding="14dp">
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Trip distance" android:textColor="#FFFFFF" android:textSize="15sp" android:textStyle="bold" />
+                <TextView android:id="@+id/tv_trip_range_sub" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="0 – 100 km" android:textColor="#8E98A8" android:textSize="12sp" />
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:gravity="center_vertical" android:orientation="horizontal">
+                    <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Minimum" android:textColor="#FFFFFF" android:textStyle="bold" />
+                    <EditText android:id="@+id/et_trip_min" android:layout_width="86dp" android:layout_height="34dp" android:background="@drawable/bg_blue_pill" android:gravity="center" android:inputType="numberDecimal" android:text="0" android:textColor="#6BA5FF" android:textSize="13sp" android:textStyle="bold" />
+                </LinearLayout>
+                <SeekBar android:id="@+id/seek_trip_min" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:max="100" android:progress="0" android:progressTint="#4C8DF6" android:thumbTint="#FFFFFF" />
+                <TextView android:id="@+id/tv_trip_min_hint" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="✓ Only rides longer than 0 km will be taken" android:textColor="#8E98A8" android:textSize="11sp" />
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:gravity="center_vertical" android:orientation="horizontal">
+                    <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Maximum" android:textColor="#FFFFFF" android:textStyle="bold" />
+                    <EditText android:id="@+id/et_trip_max" android:layout_width="86dp" android:layout_height="34dp" android:background="@drawable/bg_blue_pill" android:gravity="center" android:inputType="numberDecimal" android:text="100" android:textColor="#6BA5FF" android:textSize="13sp" android:textStyle="bold" />
+                </LinearLayout>
+                <SeekBar android:id="@+id/seek_trip_max" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:max="100" android:progress="100" android:progressTint="#4C8DF6" android:thumbTint="#FFFFFF" />
+                <TextView android:id="@+id/tv_trip_max_hint" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="✓ Rides longer than 100 km will be left" android:textColor="#8E98A8" android:textSize="11sp" />
             </LinearLayout>
-
-            <!-- Ek route par multiple rides -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:orientation="horizontal">
-
-                <CheckBox
-                    android:id="@+id/chk_multiple_rides"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="@string/multiple_rides" />
+                android:layout_marginTop="12dp"
+                android:background="@drawable/bg_rule_card"
+                android:orientation="vertical"
+                android:padding="14dp">
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Pickup distance" android:textColor="#FFFFFF" android:textSize="15sp" android:textStyle="bold" />
+                <TextView android:id="@+id/tv_pickup_sub" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="≤ 0.6 km" android:textColor="#8E98A8" android:textSize="12sp" />
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:gravity="center_vertical" android:orientation="horizontal">
+                    <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Maximum" android:textColor="#FFFFFF" android:textStyle="bold" />
+                    <EditText android:id="@+id/et_pickup_max" android:layout_width="86dp" android:layout_height="34dp" android:background="@drawable/bg_blue_pill" android:gravity="center" android:inputType="numberDecimal" android:text="0.6" android:textColor="#6BA5FF" android:textSize="13sp" android:textStyle="bold" />
+                </LinearLayout>
+                <SeekBar android:id="@+id/seek_pickup_max" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:max="100" android:progress="6" android:progressTint="#4C8DF6" android:thumbTint="#FFFFFF" />
+                <TextView android:id="@+id/tv_pickup_hint" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="✓ Only pickups within 0.6 km will be taken" android:textColor="#8E98A8" android:textSize="11sp" />
+            </LinearLayout>
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="18dp" android:layout_marginBottom="8dp" android:text="EARNINGS" android:textColor="#7E8899" android:textSize="11sp" android:textStyle="bold" />
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:background="@drawable/bg_rule_card" android:orientation="vertical" android:padding="14dp">
+                <Switch android:id="@+id/chk_kamai_filter" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Kamai filter  ⓘ" android:textColor="#FFFFFF" android:textSize="15sp" android:textStyle="bold" android:thumbTint="#6BA5FF" android:trackTint="#2D4A7C" />
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Band — har fare ki ride chalegi" android:textColor="#8E98A8" android:textSize="12sp" />
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:orientation="horizontal">
+                    <EditText android:id="@+id/et_min_fare" android:layout_width="0dp" android:layout_height="42dp" android:layout_marginEnd="6dp" android:layout_weight="1" android:background="@drawable/bg_input_box" android:hint="₹ Min fare" android:inputType="numberDecimal" android:paddingHorizontal="12dp" android:textColor="#FFFFFF" android:textColorHint="#647084" android:textSize="13sp" />
+                    <EditText android:id="@+id/et_max_fare" android:layout_width="0dp" android:layout_height="42dp" android:layout_marginStart="6dp" android:layout_weight="1" android:background="@drawable/bg_input_box" android:hint="₹ Max fare" android:inputType="numberDecimal" android:paddingHorizontal="12dp" android:textColor="#FFFFFF" android:textColorHint="#647084" android:textSize="13sp" />
+                </LinearLayout>
+            </LinearLayout>
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:background="@drawable/bg_rule_card" android:orientation="vertical" android:padding="14dp">
+                <Switch android:id="@+id/chk_rate_filter" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Per km · per hour  ⓘ" android:textColor="#FFFFFF" android:textSize="15sp" android:textStyle="bold" android:thumbTint="#6BA5FF" android:trackTint="#2D4A7C" />
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Off" android:textColor="#8E98A8" android:textSize="12sp" />
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:text="Minimum per km  ⓘ" android:textColor="#E2E8F0" android:textSize="13sp" android:textStyle="bold" />
+                <EditText android:id="@+id/et_min_per_km" android:layout_width="match_parent" android:layout_height="44dp" android:layout_marginTop="6dp" android:background="@drawable/bg_input_box" android:hint="₹ jaise 10  (/km)" android:inputType="numberDecimal" android:paddingHorizontal="12dp" android:textColor="#FFFFFF" android:textColorHint="#647084" android:textSize="13sp" />
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:text="APPS THAT SHOW NO FARE: YOUR ₹/KM" android:textColor="#7E8899" android:textSize="10sp" android:textStyle="bold" />
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:text="Rapido" android:textColor="#E2E8F0" android:textSize="13sp" />
+                <EditText android:id="@+id/et_rapido_rate" android:layout_width="match_parent" android:layout_height="42dp" android:layout_marginTop="4dp" android:background="@drawable/bg_input_box" android:hint="₹ empty = not used  (/km)" android:inputType="numberDecimal" android:paddingHorizontal="12dp" android:textColor="#FFFFFF" android:textColorHint="#647084" android:textSize="13sp" />
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:text="Uber" android:textColor="#E2E8F0" android:textSize="13sp" />
+                <EditText android:id="@+id/et_uber_rate" android:layout_width="match_parent" android:layout_height="42dp" android:layout_marginTop="4dp" android:background="@drawable/bg_input_box" android:hint="₹ empty = not used  (/km)" android:inputType="numberDecimal" android:paddingHorizontal="12dp" android:textColor="#FFFFFF" android:textColorHint="#647084" android:textSize="13sp" />
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:text="Porter" android:textColor="#E2E8F0" android:textSize="13sp" />
+                <EditText android:id="@+id/et_porter_rate" android:layout_width="match_parent" android:layout_height="42dp" android:layout_marginTop="4dp" android:background="@drawable/bg_input_box" android:hint="₹ empty = not used  (/km)" android:inputType="numberDecimal" android:paddingHorizontal="12dp" android:textColor="#FFFFFF" android:textColorHint="#647084" android:textSize="13sp" />
+            </LinearLayout>
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:background="@drawable/bg_rule_card" android:orientation="vertical" android:padding="14dp">
+                <Switch android:id="@+id/chk_extra_tip" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Sirf tip/extra wali rides  ⓘ" android:textColor="#FFFFFF" android:textSize="15sp" android:textStyle="bold" android:thumbTint="#6BA5FF" android:trackTint="#2D4A7C" />
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Band — har ride chalegi" android:textColor="#8E98A8" android:textSize="12sp" />
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:text="Minimum extra (tip + surcharge)  ⓘ" android:textColor="#E2E8F0" android:textSize="13sp" android:textStyle="bold" />
+                <EditText android:id="@+id/et_min_extra" android:layout_width="match_parent" android:layout_height="44dp" android:layout_marginTop="6dp" android:background="@drawable/bg_input_box" android:hint="₹ Khali = band" android:inputType="numberDecimal" android:paddingHorizontal="12dp" android:textColor="#FFFFFF" android:textColorHint="#647084" android:textSize="13sp" />
+            </LinearLayout>
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="18dp" android:layout_marginBottom="8dp" android:text="ROUTE &amp; AREAS" android:textColor="#7E8899" android:textSize="11sp" android:textStyle="bold" />
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:background="@drawable/bg_rule_card" android:orientation="vertical" android:padding="14dp">
+                <Switch android:id="@+id/chk_go_to" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Go To — where you are heading" android:textColor="#FFFFFF" android:textSize="15sp" android:textStyle="bold" android:thumbTint="#6BA5FF" android:trackTint="#2D4A7C" />
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Switch on when you are heading home or to an area" android:textColor="#8E98A8" android:textSize="12sp" />
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:text="Your places  ⓘ" android:textColor="#E2E8F0" android:textSize="13sp" android:textStyle="bold" />
+                <EditText android:id="@+id/et_go_to" android:layout_width="match_parent" android:layout_height="42dp" android:layout_marginTop="6dp" android:background="@drawable/bg_input_box" android:hint="Abhi koi jagah save nahi hai (comma se likhein)" android:inputType="text" android:paddingHorizontal="12dp" android:textColor="#FFFFFF" android:textColorHint="#647084" android:textSize="13sp" />
+                <Button android:id="@+id/btn_add_goto" android:layout_width="match_parent" android:layout_height="40dp" android:layout_marginTop="8dp" android:background="@drawable/bg_outline_btn" android:text="+ Add area" android:textAllCaps="false" android:textColor="#6BA5FF" android:textStyle="bold" />
+                <Switch android:id="@+id/sw_goto_auto_off" android:layout_width="match_parent" android:layout_height="44dp" android:layout_marginTop="8dp" android:text="Go To apne aap band ho jaaye" android:textColor="#FFFFFF" android:thumbTint="#6BA5FF" android:trackTint="#2D4A7C" />
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:text="Isse badi ride kisi bhi area ki chalegi  ⓘ" android:textColor="#E2E8F0" android:textSize="13sp" android:textStyle="bold" />
+                <EditText android:id="@+id/et_goto_override_km" android:layout_width="match_parent" android:layout_height="42dp" android:layout_marginTop="6dp" android:background="@drawable/bg_input_box" android:hint="Khali = band (km)" android:inputType="numberDecimal" android:paddingHorizontal="12dp" android:textColor="#FFFFFF" android:textColorHint="#647084" android:textSize="13sp" />
+            </LinearLayout>
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:background="@drawable/bg_rule_card" android:orientation="vertical" android:padding="14dp">
+                <Switch android:id="@+id/chk_blocked_areas" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Jahan nahi jaana" android:textColor="#FFFFFF" android:textSize="15sp" android:textStyle="bold" android:thumbTint="#6BA5FF" android:trackTint="#2D4A7C" />
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Heavy traffic ya kharab road wale area" android:textColor="#8E98A8" android:textSize="12sp" />
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:text="Pickup yahan se nahi  ⓘ" android:textColor="#E2E8F0" android:textSize="13sp" android:textStyle="bold" />
+                <EditText android:id="@+id/et_blocked_pickup" android:layout_width="match_parent" android:layout_height="42dp" android:layout_marginTop="6dp" android:background="@drawable/bg_input_box" android:hint="Abhi koi area nahi (comma se likhein)" android:inputType="text" android:paddingHorizontal="12dp" android:textColor="#FFFFFF" android:textColorHint="#647084" android:textSize="13sp" />
+                <Button android:id="@+id/btn_add_blocked_pickup" android:layout_width="match_parent" android:layout_height="40dp" android:layout_marginTop="8dp" android:background="@drawable/bg_outline_btn" android:text="+ Area add karo" android:textAllCaps="false" android:textColor="#6BA5FF" android:textStyle="bold" />
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:text="Drop yahan nahi  ⓘ" android:textColor="#E2E8F0" android:textSize="13sp" android:textStyle="bold" />
+                <EditText android:id="@+id/et_blocked_areas" android:layout_width="match_parent" android:layout_height="42dp" android:layout_marginTop="6dp" android:background="@drawable/bg_input_box" android:hint="Abhi koi area nahi (comma se likhein)" android:inputType="text" android:paddingHorizontal="12dp" android:textColor="#FFFFFF" android:textColorHint="#647084" android:textSize="13sp" />
+                <Button android:id="@+id/btn_add_blocked_drop" android:layout_width="match_parent" android:layout_height="40dp" android:layout_marginTop="8dp" android:background="@drawable/bg_outline_btn" android:text="+ Area add karo" android:textAllCaps="false" android:textColor="#6BA5FF" android:textStyle="bold" />
+            </LinearLayout>
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:background="@drawable/bg_rule_card" android:orientation="vertical" android:padding="14dp">
+                <Switch android:id="@+id/chk_multiple_rides" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Ek route par multiple rides  ⓘ" android:textColor="#FFFFFF" android:textSize="15sp" android:textStyle="bold" android:thumbTint="#6BA5FF" android:trackTint="#2D4A7C" />
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Band — ride accept hote hi engine ruk jaata hai" android:textColor="#8E98A8" android:textSize="12sp" />
+            </LinearLayout>
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="18dp" android:layout_marginBottom="8dp" android:text="MORE" android:textColor="#7E8899" android:textSize="11sp" android:textStyle="bold" />
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:background="@drawable/bg_rule_card" android:orientation="vertical" android:padding="14dp">
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Advanced settings" android:textColor="#FFFFFF" android:textSize="15sp" android:textStyle="bold" />
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Declines, floating button, screen-off, extra stops" android:textColor="#8E98A8" android:textSize="12sp" />
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:background="@drawable/bg_rule_subcard" android:orientation="vertical" android:padding="12dp">
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Bookings you decline  ⓘ" android:textColor="#FFFFFF" android:textSize="13sp" android:textStyle="bold" />
+                    <RadioGroup android:id="@+id/rg_decline_mode" android:layout_width="match_parent" android:layout_height="40dp" android:layout_marginTop="8dp" android:orientation="horizontal">
+                        <RadioButton android:id="@+id/rb_let_expire" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@drawable/bg_type_tile" android:button="@null" android:checked="true" android:gravity="center" android:text="Let expire" android:textColor="#FFFFFF" android:textSize="12sp" android:textStyle="bold" />
+                        <RadioButton android:id="@+id/rb_when_blocking" android:layout_width="0dp" android:layout_height="match_parent" android:layout_marginHorizontal="6dp" android:layout_weight="1" android:background="@drawable/bg_type_tile" android:button="@null" android:gravity="center" android:text="When blocking" android:textColor="#FFFFFF" android:textSize="12sp" />
+                        <RadioButton android:id="@+id/rb_decline_now" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@drawable/bg_type_tile" android:button="@null" android:gravity="center" android:text="Decline now" android:textColor="#FFFFFF" android:textSize="12sp" />
+                    </RadioGroup>
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:text="Nothing is tapped. Unwanted bookings simply time out." android:textColor="#8E98A8" android:textSize="11sp" />
+                </LinearLayout>
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:background="@drawable/bg_rule_subcard" android:orientation="vertical" android:padding="12dp">
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Floating button  ⓘ" android:textColor="#8E98A8" android:textSize="12sp" />
+                    <Switch android:id="@+id/chk_floating_button" android:layout_width="match_parent" android:layout_height="38dp" android:text="Show the floating button" android:textColor="#FFFFFF" android:textStyle="bold" android:thumbTint="#6BA5FF" android:trackTint="#2D4A7C" />
+                </LinearLayout>
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:background="@drawable/bg_rule_subcard" android:orientation="vertical" android:padding="12dp">
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Awaaz  ⓘ" android:textColor="#8E98A8" android:textSize="12sp" />
+                    <Switch android:id="@+id/chk_voice_announce" android:layout_width="match_parent" android:layout_height="38dp" android:text="Ride accept hone par bol ke batao" android:textColor="#FFFFFF" android:textStyle="bold" android:thumbTint="#6BA5FF" android:trackTint="#2D4A7C" />
+                </LinearLayout>
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:background="@drawable/bg_rule_subcard" android:orientation="vertical" android:padding="12dp">
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="When your phone is asleep  ⓘ" android:textColor="#8E98A8" android:textSize="12sp" />
+                    <Switch android:id="@+id/chk_screen_off_wake" android:layout_width="match_parent" android:layout_height="38dp" android:text="Accept rides while the screen is off" android:textColor="#FFFFFF" android:textStyle="bold" android:thumbTint="#6BA5FF" android:trackTint="#2D4A7C" />
+                </LinearLayout>
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:background="@drawable/bg_rule_subcard" android:orientation="vertical" android:padding="12dp">
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Extra stops" android:textColor="#8E98A8" android:textSize="12sp" />
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:gravity="center_vertical" android:orientation="horizontal">
+                        <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Most extra stops  ⓘ" android:textColor="#FFFFFF" android:textStyle="bold" />
+                        <TextView android:id="@+id/tv_extra_stops_val" android:layout_width="36dp" android:layout_height="28dp" android:background="@drawable/bg_blue_pill" android:gravity="center" android:text="2" android:textColor="#6BA5FF" android:textStyle="bold" />
+                    </LinearLayout>
+                    <SeekBar android:id="@+id/seek_extra_stops" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:max="5" android:progress="2" android:progressTint="#4C8DF6" android:thumbTint="#FFFFFF" />
+                </LinearLayout>
+            </LinearLayout>
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:layout_marginBottom="20dp" android:background="@drawable/bg_rule_card" android:orientation="vertical" android:padding="14dp">
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Reset" android:textColor="#FFFFFF" android:textSize="15sp" android:textStyle="bold" />
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:text="Puts every rule on this screen back to its starting value. You still have to save." android:textColor="#8E98A8" android:textSize="12sp" />
+                <Button android:id="@+id/btn_restore_defaults" android:layout_width="match_parent" android:layout_height="44dp" android:layout_marginTop="12dp" android:background="@drawable/bg_input_box" android:text="↺  Restore defaults" android:textAllCaps="false" android:textColor="#E2E8F0" android:textStyle="bold" />
             </LinearLayout>
         </LinearLayout>
-
-        <!-- Advanced & Reset -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:orientation="vertical">
-
-            <CheckBox
-                android:id="@+id/chk_floating_button"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Floating button:  " />
-
-            <CheckBox
-                android:id="@+id/chk_screen_off_wake"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Screen-off wake" />
-
-            <Button
-                android:id="@+id/btn_restore_defaults"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/restore_defaults"
-                android:layout_marginTop="8dp"
-                android:background="@color/accent_blue"
-                android:textColor="@color/white" />
-        </LinearLayout>
-
-        <!-- Save Rules Button -->
-        <Button
-            android:id="@+id/btn_save_rules"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:text="@string/save_rules"
-            android:background="@color/accent_blue"
-            android:textColor="@color/white" />
-
+    </ScrollView>
+    <LinearLayout android:id="@+id/save_bar" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_alignParentBottom="true" android:background="#0F131C" android:padding="12dp">
+        <Button android:id="@+id/btn_save_rules" android:layout_width="match_parent" android:layout_height="48dp" android:background="@drawable/bg_blue_pill" android:text="Save Rules" android:textAllCaps="false" android:textColor="#FFFFFF" android:textSize="15sp" android:textStyle="bold" />
     </LinearLayout>
-
-</ScrollView>
+</RelativeLayout>
