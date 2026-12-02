@@ -32,6 +32,7 @@ class ActivityFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         try {
+        try {
 
         adapter = BookingLogAdapter()
         binding.rvBookings.layoutManager = LinearLayoutManager(requireContext())
@@ -73,6 +74,7 @@ class ActivityFragment : Fragment() {
     private fun loadBookings() {
         CoroutineScope(Dispatchers.IO).launch {
             try {
+                try {
                 val dao = AppDatabase.getInstance(requireContext()).bookingDao()
             val all = dao.getTodayFlow(System.currentTimeMillis() - 86400000).first()
             adapter.submitList(ArrayList(all))
