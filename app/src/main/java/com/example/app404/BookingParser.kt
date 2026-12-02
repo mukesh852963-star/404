@@ -14,26 +14,32 @@ data class ParsedBooking(
 )
 
 class BookingParser {
-
     companion object {
-        private val ACCEPT_BUTTONS = listOf("accept", "confirm", "take ride", "book", "yes", "go")
+        private val ACCEPT_BUTTONS = listOf("accept", "confirm", "take ride", "accept ride", "confirm booking", "go online")
+        private val IGNORE_BUTTONS = listOf("go online", "offline")
     }
 
     fun parse(root: AccessibilityNodeInfo?): ParsedBooking? {
         if (root == null) return null
         val packageName = root.packageName?.toString() ?: return null
-        val displayText = readText(root)
-        if (displayText.isBlank()) return null
+        val lines = mutableListOf<String>()
+        collectLines(root, lines)
+        if (lines.isEmpty()) return null
 
-        val acceptText = findText(root) { text ->
-            val lower = text.trim().lowercase()
-            ACCEPT_BUTTONS.any { lower == it || lower.contains(it) }
-        }
+        val displayText = lines.joinToString(" | ")
+        val acceptText = findAcceptText(root)
 
         val fare = extractFare(displayText)
-        val pickupKm = extractPickupKm(displayText)
-        val tripKm = extractTripKm(displayText)
-        val dropPickup = extractDropPickup(displayText)
+        val distancesKm = extractAllDistancesKm(lines)
+        val pickupKm = extractPickupKm(lines, distancesKm)
+        val tripKm = extractTripKm(lines, distancesKm)
+
+        // Ignore idle home/wallet screens: must have an Accept button AND either fare or distance
+        if (acceptText == null || (fare == null && pickupKm == 0.0 && tripKm == 0.0)) {
+            return null
+        }
+
+        val dropPickup = extractAddresses(lines)
 
         return ParsedBooking(
             appName = appDisplayName(packageName),
@@ -43,33 +49,34 @@ class BookingParser {
             tripKm = tripKm,
             dropPickup = dropPickup,
             acceptButtonText = acceptText,
-            confidence = if (fare != null && dropPickup.isNotBlank()) 1.0f else 0.4f
+            confidence = if (fare != null && (pickupKm > 0 || tripKm > 0)) 1.0f else 0.7f
         )
     }
 
-    private fun readText(node: AccessibilityNodeInfo): String {
-        val sb = StringBuilder()
-        collectText(node, sb)
-        return sb.toString()
-    }
-
-    private fun collectText(node: AccessibilityNodeInfo, sb: StringBuilder) {
-        val own = node.text?.toString()
-        if (!own.isNullOrBlank()) {
-            sb.append(own).append(' ')
+    private fun collectLines(node: AccessibilityNodeInfo, out: MutableList<String>) {
+        val own = node.text?.toString()?.trim()
+        if (!own.isNullOrEmpty()) {
+            out.add(own)
         }
         for (i in 0 until node.childCount) {
             val child = node.getChild(i) ?: continue
-            collectText(child, sb)
+            collectLines(child, out)
         }
     }
 
-    private fun findText(node: AccessibilityNodeInfo, predicate: (String) -> Boolean): String? {
-        val own = node.text?.toString()
-        if (!own.isNullOrBlank() && predicate(own)) return own
+    private fun findAcceptText(node: AccessibilityNodeInfo): String? {
+        val own = (node.text?.toString() ?: node.contentDescription?.toString() ?: "").trim()
+        if (own.isNotEmpty()) {
+            val lower = own.lowercase()
+            if (IGNORE_BUTTONS.none { lower.contains(it) } &&
+                ACCEPT_BUTTONS.any { lower == it || lower.startsWith("$it ") || lower.endsWith(" $it") }
+            ) {
+                return own
+            }
+        }
         for (i in 0 until node.childCount) {
             val child = node.getChild(i) ?: continue
-            val found = findText(child, predicate)
+            val found = findAcceptText(child)
             if (found != null) return found
         }
         return null
@@ -85,37 +92,64 @@ class BookingParser {
 
     private fun detectBookingType(text: String): String = when {
         text.contains("auto", ignoreCase = true) -> "Auto"
-        text.contains("parcel", ignoreCase = true) -> "Parcel"
-        text.contains("cab", ignoreCase = true) -> "Cab"
-        else -> "Bike"
+        text.contains("parcel", ignoreCase = true) || text.contains("delivery", ignoreCase = true) -> "Parcel"
+        text.contains("xl", ignoreCase = true) -> "Cab XL"
+        text.contains("premier", ignoreCase = true) || text.contains("premium", ignoreCase = true) -> "Cab Premium"
+        text.contains("cab", ignoreCase = true) || text.contains("uberx", ignoreCase = true) || text.contains("ubergo", ignoreCase = true) -> "Cab"
+        text.contains("bike", ignoreCase = true) || text.contains("moto", ignoreCase = true) -> "Bike"
+        else -> "Auto"
     }
 
     private fun extractFare(text: String): Double? {
-        val regex = Regex("""(?:₹|rs\.?|inr)\s*([0-9]+(?:\.[0-9]+)?)""", RegexOption.IGNORE_CASE)
-        val match = regex.find(text) ?: return null
-        return match.groupValues[1].toDoubleOrNull()
+        val currencyRegex = Regex("""(?:₹|rs\.?|inr)\s*([0-9]+(?:\.[0-9]+)?)""", RegexOption.IGNORE_CASE)
+        val match = currencyRegex.find(text)
+        if (match != null) return match.groupValues[1].toDoubleOrNull()
+        return null
     }
 
-    private fun extractPickupKm(text: String): Double {
-        val regex = Regex("""(?:pickup|away|from)[^0-9]{0,12}([0-9]+(?:\.[0-9]+)?)\s*km""", RegexOption.IGNORE_CASE)
-        val match = regex.find(text) ?: return 0.0
-        return match.groupValues[1].toDoubleOrNull() ?: 0.0
-    }
-
-    private fun extractTripKm(text: String): Double {
-        val regex = Regex("""(?:trip|ride|journey|distance|drop)[^0-9]{0,12}([0-9]+(?:\.[0-9]+)?)\s*km""", RegexOption.IGNORE_CASE)
-        val match = regex.find(text) ?: return 0.0
-        return match.groupValues[1].toDoubleOrNull() ?: 0.0
-    }
-
-    private fun extractDropPickup(text: String): String {
-        val pickupIdx = text.indexOf("Pickup", ignoreCase = true)
-        val dropIdx = text.indexOf("Drop", ignoreCase = true)
-        return when {
-            pickupIdx >= 0 && dropIdx > pickupIdx -> text.substring(pickupIdx, dropIdx).trim()
-            pickupIdx >= 0 -> text.substring(pickupIdx).trim()
-            dropIdx >= 0 -> text.substring(dropIdx).trim()
-            else -> text.take(120).trim()
+    private fun extractAllDistancesKm(lines: List<String>): List<Double> {
+        val list = mutableListOf<Double>()
+        val distRegex = Regex("""([0-9]+(?:\.[0-9]+)?)\s*(km|kms|m|mtr|meters?)\b""", RegexOption.IGNORE_CASE)
+        for (line in lines) {
+            for (m in distRegex.findAll(line)) {
+                val value = m.groupValues[1].toDoubleOrNull() ?: continue
+                val unit = m.groupValues[2].lowercase()
+                val km = if (unit == "m" || unit.startsWith("mtr") || unit.startsWith("meter")) value / 1000.0 else value
+                if (km in 0.01..250.0) list.add(Math.round(km * 100.0) / 100.0)
+            }
         }
+        return list
+    }
+
+    private fun extractPickupKm(lines: List<String>, allKm: List<Double>): Double {
+        val tagged = Regex("""(?:pickup|away|from)[^0-9]{0,14}([0-9]+(?:\.[0-9]+)?)\s*(km|m)\b""", RegexOption.IGNORE_CASE)
+        for (line in lines) {
+            val m = tagged.find(line) ?: continue
+            val v = m.groupValues[1].toDoubleOrNull() ?: continue
+            val u = m.groupValues[2].lowercase()
+            return if (u == "m") Math.round((v / 1000.0) * 100.0) / 100.0 else v
+        }
+        return allKm.firstOrNull() ?: 0.0
+    }
+
+    private fun extractTripKm(lines: List<String>, allKm: List<Double>): Double {
+        val tagged = Regex("""(?:trip|ride|drop|journey|distance)[^0-9]{0,14}([0-9]+(?:\.[0-9]+)?)\s*(km|m)\b""", RegexOption.IGNORE_CASE)
+        for (line in lines) {
+            val m = tagged.find(line) ?: continue
+            val v = m.groupValues[1].toDoubleOrNull() ?: continue
+            val u = m.groupValues[2].lowercase()
+            return if (u == "m") Math.round((v / 1000.0) * 100.0) / 100.0 else v
+        }
+        return if (allKm.size >= 2) allKm[1] else 0.0
+    }
+
+    private fun extractAddresses(lines: List<String>): String {
+        val clean = lines.filter { line ->
+            line.length in 5..90 &&
+                !line.startsWith("₹") &&
+                !line.matches(Regex("""^[0-9.\s]+(km|m|min|mins)$""", RegexOption.IGNORE_CASE)) &&
+                ACCEPT_BUTTONS.none { line.equals(it, ignoreCase = true) }
+        }
+        return clean.take(4).joinToString(" -> ").ifBlank { "Booking Card" }
     }
 }

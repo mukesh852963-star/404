@@ -2,15 +2,14 @@ package com.example.app404
 
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.AccessibilityServiceInfo
-import android.content.BroadcastReceiver
-import android.content.Context
-import android.content.Intent
-import android.content.IntentFilter
-import android.os.Build
+import android.accessibilityservice.GestureDescription
+import android.graphics.Path
+import android.graphics.Rect
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -18,15 +17,17 @@ import kotlinx.coroutines.launch
 
 class BookingAccessibilityService : AccessibilityService() {
 
+    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var engineActive: Boolean = false
     private var mode: String = "monitor"
-
     private val parser by lazy { BookingParser() }
-    private val ruleEngine by lazy { RuleEngine(RulesPrefs.create(this)) }
+    private val prefs by lazy { RulesPrefs.create(this) }
+    private val ruleEngine by lazy { RuleEngine(prefs) }
 
     private val _statusFlow = MutableStateFlow(ServiceStatus())
     val statusFlow: StateFlow<ServiceStatus> = _statusFlow.asStateFlow()
 
+    private var lastSignature = ""
     private var lastBookingTime = 0L
 
     override fun onServiceConnected() {
@@ -35,22 +36,18 @@ class BookingAccessibilityService : AccessibilityService() {
         info.eventTypes = AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED or AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
         info.feedbackType = AccessibilityServiceInfo.FEEDBACK_GENERIC
         info.flags = AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
-        info.notificationTimeout = 100
+        info.notificationTimeout = 60
         setServiceInfo(info)
-        val prefs = RulesPrefs.create(this)
+
         engineActive = prefs.engineEnabled()
         mode = prefs.serviceMode()
-        _statusFlow.value = _statusFlow.value.copy(serviceConnected = true)
+        _statusFlow.value = _statusFlow.value.copy(serviceConnected = true, engineOn = engineActive, mode = mode)
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        val livePrefs = RulesPrefs.create(this)
-        engineActive = livePrefs.engineEnabled()
-        mode = livePrefs.serviceMode()
-        if (!engineActive) return
-        if (event == null) return
-
-        if (System.currentTimeMillis() - lastBookingTime < 200L) return
+        engineActive = prefs.engineEnabled()
+        mode = prefs.serviceMode()
+        if (!engineActive || event == null) return
 
         val candidateRoots = mutableListOf<AccessibilityNodeInfo>()
         rootInActiveWindow?.let { candidateRoots.add(it) }
@@ -69,33 +66,52 @@ class BookingAccessibilityService : AccessibilityService() {
                 break
             }
         }
+
         if (booking == null || matchedRoot == null) return
-        val root = matchedRoot
 
-        lastBookingTime = System.currentTimeMillis()
+        val now = System.currentTimeMillis()
+        val sig = "${booking.appName}|${booking.fare}|${booking.pickupKm}|${booking.tripKm}|${booking.dropPickup.take(35)}"
+        if (sig == lastSignature && (now - lastBookingTime) < 6000L) return
 
-        val result = ruleEngine.evaluate(booking)
-        val accepted = result == null
+        lastSignature = sig
+        lastBookingTime = now
 
-        if (mode == "active" && accepted) {
-            clickAccept(root, booking.acceptButtonText)
+        val declineReason = ruleEngine.evaluate(booking)
+        val accepted = declineReason == null
+
+        if (mode == "active") {
+            if (accepted) {
+                val clicked = clickTarget(matchedRoot, ACCEPT_BUTTONS)
+                if (clicked && prefs.goToEnabled() && prefs.goToAutoOff()) {
+                    prefs.setGoToEnabled(false)
+                }
+            } else if (prefs.declineMode() == "skip") {
+                clickTarget(matchedRoot, DECLINE_BUTTONS)
+            }
         }
 
         val reason = if (accepted) {
-            "Accepted: ₹${booking.fare ?: 0} | ${booking.pickupKm}km pickup | ${booking.tripKm}km trip"
+            "Accepted (${mode.uppercase()}): ₹${booking.fare ?: 0} | P:${booking.pickupKm}km | T:${booking.tripKm}km"
         } else {
-            result
+            declineReason ?: "Declined"
         }
 
-        CoroutineScope(Dispatchers.IO).launch {
-            saveLog(booking, reason ?: "")
-        }
+        saveLog(booking, accepted, reason)
     }
 
-    private fun findAndClickRecursive(node: AccessibilityNodeInfo?): Boolean {
+    private fun clickTarget(root: AccessibilityNodeInfo, pattern: Regex): Boolean {
+        if (findAndClickRecursive(root, pattern)) return true
+        windows?.forEach { w ->
+            val r = w.root ?: return@forEach
+            if (findAndClickRecursive(r, pattern)) return true
+        }
+        return false
+    }
+
+    private fun findAndClickRecursive(node: AccessibilityNodeInfo?, pattern: Regex): Boolean {
         if (node == null) return false
         val txt = (node.text?.toString() ?: node.contentDescription?.toString() ?: "").trim()
-        if (txt.isNotEmpty() && ACCEPT_BUTTONS.matches(txt)) {
+        if (txt.isNotEmpty() && pattern.matches(txt)) {
             var target: AccessibilityNodeInfo? = node
             while (target != null) {
                 if (target.isClickable && target.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
@@ -103,23 +119,29 @@ class BookingAccessibilityService : AccessibilityService() {
                 }
                 target = target.parent
             }
+            val rect = Rect()
+            node.getBoundsInScreen(rect)
+            if (!rect.isEmpty) {
+                return tapCoordinates(rect.centerX().toFloat(), rect.centerY().toFloat())
+            }
         }
         for (i in 0 until node.childCount) {
-            if (findAndClickRecursive(node.getChild(i))) return true
+            if (findAndClickRecursive(node.getChild(i), pattern)) return true
         }
         return false
     }
 
-    private fun clickAccept(root: AccessibilityNodeInfo, acceptButtonText: String?) {
-        if (findAndClickRecursive(root)) return
-        windows?.forEach { w ->
-            if (findAndClickRecursive(w.root)) return
-        }
+    private fun tapCoordinates(x: Float, y: Float): Boolean {
+        val path = Path().apply { moveTo(x, y) }
+        val gesture = GestureDescription.Builder()
+            .addStroke(GestureDescription.StrokeDescription(path, 0L, 40L))
+            .build()
+        return dispatchGesture(gesture, null, null)
     }
 
-    private fun saveLog(booking: ParsedBooking, reason: String) {
+    private fun saveLog(booking: ParsedBooking, accepted: Boolean, reason: String) {
         val dao = AppDatabase.getInstance(this).bookingDao()
-        CoroutineScope(Dispatchers.IO).launch {
+        serviceScope.launch {
             dao.insert(
                 BookingLogEntity(
                     appName = booking.appName,
@@ -127,16 +149,14 @@ class BookingAccessibilityService : AccessibilityService() {
                     pickupKm = booking.pickupKm,
                     tripKm = booking.tripKm,
                     dropPickup = booking.dropPickup,
-                    status = if (reason.startsWith("Accepted")) "ACCEPTED" else "DECLINED",
+                    status = if (accepted) "ACCEPTED" else "DECLINED",
                     reason = reason
                 )
             )
         }
     }
 
-    private fun isBookingApp(pkg: String): Boolean {
-        return pkg in BOOKING_PACKAGES
-    }
+    private fun isBookingApp(pkg: String): Boolean = pkg in BOOKING_PACKAGES
 
     fun toggleEngine(active: Boolean) {
         engineActive = active
@@ -170,6 +190,7 @@ class BookingAccessibilityService : AccessibilityService() {
             "com.ubercab.driver",
             "com.porter.driver"
         )
-        private val ACCEPT_BUTTONS = Regex("(?i)(accept|approve|yes|confirm booking|cab confirm)")
+        private val ACCEPT_BUTTONS = Regex("(?i)^(accept|accept ride|confirm|confirm booking|take ride|approve|yes)$")
+        private val DECLINE_BUTTONS = Regex("(?i)^(decline|reject|skip|pass|cancel|no)$")
     }
 }
