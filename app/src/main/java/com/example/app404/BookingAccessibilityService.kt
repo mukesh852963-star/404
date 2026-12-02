@@ -37,6 +37,8 @@ class BookingAccessibilityService : AccessibilityService() {
         info.flags = AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
         info.notificationTimeout = 100
         setServiceInfo(info)
+        engineActive = RulesPrefs.create(this).engineEnabled()
+        mode = RulesPrefs.create(this).getMode()
         _statusFlow.value = _statusFlow.value.copy(serviceConnected = true)
     }
 
@@ -46,7 +48,7 @@ class BookingAccessibilityService : AccessibilityService() {
 
         if (System.currentTimeMillis() - lastBookingTime < 200L) return
 
-        val root = rootInActiveWindow ?: return
+        val root = event.source ?: rootInActiveWindow ?: return
         val pkg = root.packageName?.toString() ?: return
         if (!isBookingApp(pkg)) return
 

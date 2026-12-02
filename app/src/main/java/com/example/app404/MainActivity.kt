@@ -30,27 +30,43 @@ class MainActivity : AppCompatActivity() {
         bottomNav.setOnItemSelectedListener { item ->
             when (item.itemId) {
                 R.id.nav_status -> {
-                    supportFragmentManager.beginTransaction()
+                    try {
+                supportFragmentManager.beginTransaction()
                         .replace(R.id.fragment_container, statusFragment)
                         .commit()
+            } catch (e: Exception) {
+                android.widget.Toast.makeText(this, "Error: ${e.message}", android.widget.Toast.LENGTH_LONG).show()
+            }
                     true
                 }
                 R.id.nav_rules -> {
-                    supportFragmentManager.beginTransaction()
+                    try {
+                supportFragmentManager.beginTransaction()
                         .replace(R.id.fragment_container, rulesFragment)
                         .commit()
+            } catch (e: Exception) {
+                android.widget.Toast.makeText(this, "Error: ${e.message}", android.widget.Toast.LENGTH_LONG).show()
+            }
                     true
                 }
                 R.id.nav_activity -> {
-                    supportFragmentManager.beginTransaction()
+                    try {
+                supportFragmentManager.beginTransaction()
                         .replace(R.id.fragment_container, activityFragment)
                         .commit()
+            } catch (e: Exception) {
+                android.widget.Toast.makeText(this, "Error: ${e.message}", android.widget.Toast.LENGTH_LONG).show()
+            }
                     true
                 }
                 R.id.nav_checks -> {
-                    supportFragmentManager.beginTransaction()
+                    try {
+                supportFragmentManager.beginTransaction()
                         .replace(R.id.fragment_container, checksFragment)
                         .commit()
+            } catch (e: Exception) {
+                android.widget.Toast.makeText(this, "Error: ${e.message}", android.widget.Toast.LENGTH_LONG).show()
+            }
                     true
                 }
                 else -> false
