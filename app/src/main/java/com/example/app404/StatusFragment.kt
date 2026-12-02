@@ -15,9 +15,9 @@ import android.view.accessibility.AccessibilityManager
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import com.example.app404.databinding.FragmentStatusBinding
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
+import java.util.Calendar
 
 class StatusFragment : Fragment() {
 
@@ -90,6 +90,25 @@ class StatusFragment : Fragment() {
                 } catch (_: Exception) { }
             }
             updateStatus()
+        }
+
+        val cal = Calendar.getInstance().apply {
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+        val startOfDaySec = cal.timeInMillis / 1000L
+
+        viewLifecycleOwner.lifecycleScope.launch {
+            AppDatabase.getInstance(context).bookingDao().getTodayFlow(startOfDaySec).collectLatest { logs ->
+                if (_binding != null) {
+                    val acc = logs.count { it.status == "ACCEPTED" }
+                    val dec = logs.count { it.status != "ACCEPTED" }
+                    binding.todayAcceptedCount.text = acc.toString()
+                    binding.todayDeclinedCount.text = dec.toString()
+                }
+            }
         }
 
         updateStatus()
@@ -175,19 +194,6 @@ class StatusFragment : Fragment() {
             context.resources.getColor(if (engineOn) R.color.green_accept else R.color.red_reject, null)
         )
         binding.btnToggleEngine.text = if (engineOn) "Turn 404 off" else "Turn 404 on"
-
-        viewLifecycleOwner.lifecycleScope.launch {
-            val counts = withContext(Dispatchers.IO) {
-                val logs = AppDatabase.getInstance(context).bookingDao().getAllOnce()
-                val acc = logs.count { it.status == "ACCEPTED" }
-                val dec = logs.count { it.status != "ACCEPTED" }
-                Pair(acc, dec)
-            }
-            if (_binding != null) {
-                binding.todayAcceptedCount.text = counts.first.toString()
-                binding.todayDeclinedCount.text = counts.second.toString()
-            }
-        }
     }
 
     companion object {
