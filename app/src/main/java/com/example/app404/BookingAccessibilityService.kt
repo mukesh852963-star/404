@@ -9,7 +9,6 @@ import android.content.IntentFilter
 import android.os.Build
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
-import com.example.app404.BookingParser.ParsedBooking
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -48,7 +47,7 @@ class BookingAccessibilityService : AccessibilityService() {
         if (System.currentTimeMillis() - lastBookingTime < 200L) return
 
         val root = rootInActiveWindow ?: return
-        val pkg = root.packageName ?: return
+        val pkg = root.packageName?.toString() ?: return
         if (!isBookingApp(pkg)) return
 
         val booking = parser.parse(root)

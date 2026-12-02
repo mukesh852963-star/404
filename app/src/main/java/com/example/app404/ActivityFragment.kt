@@ -11,6 +11,7 @@ import androidx.recyclerview.widget.RecyclerView
 import com.example.app404.databinding.FragmentActivityBinding
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 class ActivityFragment : Fragment() {
@@ -43,7 +44,7 @@ class ActivityFragment : Fragment() {
             loadBookings()
             binding.btnToday.setBackgroundResource(R.drawable.button_default_state)
             binding.btnYesterday.setBackgroundResource(R.drawable.button_default_state)
-            binding.btn7Days.setBackgroundResource(R.drawable.button_default_state)
+            binding.btn7days.setBackgroundResource(R.drawable.button_default_state)
         }
 
         binding.btnYesterday.setOnClickListener {
@@ -51,15 +52,15 @@ class ActivityFragment : Fragment() {
             loadBookings()
             binding.btnToday.setBackgroundResource(R.drawable.button_default_state)
             binding.btnYesterday.setBackgroundResource(R.drawable.button_pressed_state)
-            binding.btn7Days.setBackgroundResource(R.drawable.button_default_state)
+            binding.btn7days.setBackgroundResource(R.drawable.button_default_state)
         }
 
-        binding.btn7Days.setOnClickListener {
+        binding.btn7days.setOnClickListener {
             currentTime = "7days"
             loadBookings()
             binding.btnToday.setBackgroundResource(R.drawable.button_default_state)
             binding.btnYesterday.setBackgroundResource(R.drawable.button_default_state)
-            binding.btn7Days.setBackgroundResource(R.drawable.button_pressed_state)
+            binding.btn7days.setBackgroundResource(R.drawable.button_pressed_state)
         }
 
         loadBookings()

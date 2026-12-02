@@ -47,17 +47,17 @@ class RulesFragment : Fragment() {
         binding.chkBinaLabel.isChecked = rulesPrefs.binaLabel()
 
         // Trip distance
-        binding.etTripMin.setText(rulesPrefs.tripDistanceMin() + " km")
-        binding.etTripMax.setText(rulesPrefs.tripDistanceMax() + " km")
+        binding.etTripMin.setText("${rulesPrefs.tripDistanceMin()} km")
+        binding.etTripMax.setText("${rulesPrefs.tripDistanceMax()} km")
 
         // Pickup distance
-        binding.etPickupMax.setText(rulesPrefs.pickupDistanceMax() + " km")
+        binding.etPickupMax.setText("${rulesPrefs.pickupDistanceMax()} km")
 
         // Kamai filter
         binding.chkKamaiFilter.isChecked = rulesPrefs.isKamaiFilterEnabled()
         binding.etMinFare.setText(rulesPrefs.minFare().toString())
-        binding.etMaxFare.setText(rulesPrefs.maxFare().toStringOrEmpty(""))
-        binding.etFallbackMinKm.setText(rulesPrefs.fallbackMinKm() + " km")
+        binding.etMaxFare.setText(rulesPrefs.maxFare()?.toString().orEmpty())
+        binding.etFallbackMinKm.setText("${rulesPrefs.fallbackMinKm()} km")
 
         // Per km / per hour
         binding.chkRateFilter.isChecked = rulesPrefs.isPerKmToggle()
