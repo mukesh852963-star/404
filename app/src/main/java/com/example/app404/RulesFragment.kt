@@ -25,8 +25,16 @@ class RulesFragment : Fragment() {
         container: ViewGroup?,
         savedInstanceState: Bundle?
     ): View {
-        binding = FragmentRulesBinding.inflate(inflater, container, false)
-        rulesPrefs = RulesPrefs.create(requireContext())
+        try {
+            binding = FragmentRulesBinding.inflate(inflater, container, false)
+            rulesPrefs = RulesPrefs.create(requireContext())
+        } catch (e: Exception) {
+            val tv = android.widget.TextView(requireContext())
+            tv.text = "Rules UI Error: ${e.message}"
+            tv.setTextColor(android.graphics.Color.WHITE)
+            tv.setPadding(32, 32, 32, 32)
+            return tv
+        }
 
         try {
             initializeFields()

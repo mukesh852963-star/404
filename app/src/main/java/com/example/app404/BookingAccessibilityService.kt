@@ -44,20 +44,33 @@ class BookingAccessibilityService : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        val livePrefs = RulesPrefs.create(this)
+        engineActive = livePrefs.engineEnabled()
+        mode = livePrefs.serviceMode()
         if (!engineActive) return
         if (event == null) return
 
         if (System.currentTimeMillis() - lastBookingTime < 200L) return
 
-        val root = event.source ?: rootInActiveWindow ?: windows?.lastOrNull { it.root != null }?.root ?: return
-        val pkg = root.packageName?.toString() ?: return
-        if (!isBookingApp(pkg)) return
+        val candidateRoots = mutableListOf<AccessibilityNodeInfo>()
+        rootInActiveWindow?.let { candidateRoots.add(it) }
+        windows?.forEach { w -> w.root?.let { candidateRoots.add(it) } }
+        event.source?.let { candidateRoots.add(it) }
 
-        val booking = parser.parse(root)
-        if (booking == null) {
-            lastBookingTime = System.currentTimeMillis()
-            return
+        var matchedRoot: AccessibilityNodeInfo? = null
+        var booking: ParsedBooking? = null
+        for (node in candidateRoots) {
+            val pkg = node.packageName?.toString() ?: continue
+            if (!isBookingApp(pkg)) continue
+            val parsed = parser.parse(node)
+            if (parsed != null) {
+                matchedRoot = node
+                booking = parsed
+                break
+            }
         }
+        if (booking == null || matchedRoot == null) return
+        val root = matchedRoot
 
         lastBookingTime = System.currentTimeMillis()
 
