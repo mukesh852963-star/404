@@ -2,7 +2,7 @@
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android.fillViewport="true">
+    android:fillViewport="true">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -90,7 +90,8 @@
                 android:inputType="numberDecimal"
                 android:text="@string/trip_distance_min_default" />
             <TextView
-                android:layout_width="8dp" />
+                android:layout_width="8dp"
+                android:layout_height="wrap_content" />
             <EditText
                 android:id="@+id/et_trip_max"
                 android:layout_width="80dp"
@@ -121,7 +122,8 @@
                 android:inputType="numberDecimal"
                 android:text="@string/pickup_distance_default" />
             <TextView
-                android:layout_width="8dp" />
+                android:layout_width="8dp"
+                android:layout_height="wrap_content" />
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
