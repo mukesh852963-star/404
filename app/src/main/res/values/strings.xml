@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">404</string>
+    <string name="accessibility_service_name">404 Booking Accessibility</string>
+    <string name="accessibility_service_description">Catches booking cards before anyone else</string>
+
+    <string name="status_title">Status</string>
+    <string name="rules_title">Rules</string>
+    <string name="activity_title">Activity</string>
+    <string name="checks_title">Checks</string>
+
+    <string name="app_title">404</string>
+    <string name="app_subtitle">Catches the bookings you want, before anyone else</string>
+
+    <string name="service_force_stopped">Service force-stopped / inactive</string>
+    <string name="fix">FIX</string>
+
+    <string name="perm_read_booking">Read the booking card</string>
+    <string name="perm_read_booking_desc">AccessibilityService status</string>
+    <string name="perm_floating_button">Floating button</string>
+    <string name="perm_floating_button_desc">Overlay permission status</string>
+    <string name="perm_battery">Battery not restricted</string>
+    <string name="perm_battery_desc">Required for background engine</string>
+
+    <string name="grant">Grant</string>
+    <string name="granted">Granted</string>
+    <string name="not_granted">Not granted</string>
+
+    <string name="today_summary">Today</string>
+    <string name="accepted">Accepted</string>
+    <string name="declined">Declined</string>
+
+    <string name="engine_card">Engine</string>
+    <string name="engine_on">ON</string>
+    <string name="engine_off">OFF</string>
+    <string name="turn_on">Turn 404 on</string>
+    <string name="turn_off">Turn 404 off</string>
+
+    <string name="booking_type_bike">Bike</string>
+    <string name="booking_type_auto">Auto</string>
+    <string name="booking_type_parcel">Parcel</string>
+    <string name="booking_type_cab">Cab</string>
+
+    <string name="boost_saver">Boost / Saver</string>
+    <string name="bin_label">Bina label wali bookings</string>
+
+    <string name="trip_distance">Trip distance</string>
+    <string name="trip_distance_min">Min</string>
+    <string name="trip_distance_max">Max</string>
+    <string name="trip_distance_min_default">0.5 km</string>
+    <string name="trip_distance_max_default">80 km</string>
+
+    <string name="pickup_distance">Pickup distance</string>
+    <string name="pickup_distance_max">Max pickup km</string>
+    <string name="pickup_distance_default">1.2 km</string>
+
+    <string name="kamai_filter">Kamai filter</string>
+    <string name="minimum_fare">Minimum fare</string>
+    <string name="maximum_fare">Maximum fare</string>
+    <string name="fallback_min_km">Fallback min km when fare hidden</string>
+    <string name="fallback_min_km_default">0.1 km</string>
+
+    <string name="rate_filter">Per km / per hour rate</string>
+    <string name="minimum_per_km">Minimum per km</string>
+    <string name="rapido_override">Rapido</string>
+    <string name="uber_override">Uber</string>
+    <string name="porter_override">Porter</string>
+
+    <string name="extra_tip_filter">Extra / Tip filter</string>
+    <string name="minimum_extra">Minimum extra (tip + surcharge)</string>
+    <string name="minimum_extra_default">0</string>
+
+    <string name="route_areas">Route &amp; Areas</string>
+    <string name="go_to">Go To</string>
+    <string name="go_to_desc">Where you are heading</string>
+    <string name="jahan_nahi_jaana">Jahan nahi jaana</string>
+    <string name="jahan_nahi_jaana_desc">Blocked areas</string>
+    <string name="multiple_rides">Ek route par multiple rides</string>
+
+    <string name="toggle_enabled">Enabled</string>
+    <string name="toggle_disabled">Disabled</string>
+
+    <string name="restore_defaults">Restore defaults</string>
+    <string name="save_rules">Save Rules</string>
+
+    <string name="rides">Rides</string>
+    <string name="earnings">Earnings</string>
+    <string name="today">Today</string>
+    <string name="yesterday">Yesterday</string>
+    <string name="seven_days">7 days</string>
+
+    <string name="fare">Fare</string>
+    <string name="pickup_km">Pickup km</string>
+    <string name="trip_km">Trip km</string>
+    <string name="drop_pickup">Drop/Pickup</string>
+    <string name="accepted">ACCEPTED</string>
+    <string name="declined">DECLINED</string>
+
+    <string name="reason_accepted">Accepted: ₹%1$d | %2$s pickup | %3$s trip</string>
+    <string name="reason_low_fare">Declined: Low fare</string>
+    <string name="reason_far_pickup">Declined: Pickup %1$s > max %2$s</string>
+    <string name="reason_distance_range">Declined: Distance out of range</string>
+    <string name="reason_blocked_area">Declined: Blocked area matched</string>
+    <string name="reason_wrong_vehicle">Declined: Wrong vehicle type</string>
+
+    <string name="engine_off">Engine is switched off</string>
+    <string name="accessibility_missing">Accessibility permission missing</string>
+    <string name="overlay_off">Overlay permission off</string>
+    <string name="all_ready">All systems ready</string>
+
+    <string name="monitor_mode">Monitor</string>
+    <string name="active_mode">Active</string>
+    <string name="declined_reasons_today">Declined reasons today</string>
+    <string name="low_fare">Low fare</string>
+    <string name="far_pickup">Far pickup</string>
+    <string name="distance_out_of_range">Distance out of range</string>
+    <string name="blocked_area">Blocked area</string>
+    <string name="wrong_vehicle">Wrong vehicle type</string>
+</resources>
