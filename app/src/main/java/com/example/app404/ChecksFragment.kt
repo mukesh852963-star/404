@@ -1,40 +1,45 @@
 package com.example.app404
 
+import android.accessibilityservice.AccessibilityServiceInfo
 import android.content.Context
-import android.content.Intent
 import android.os.Bundle
 import android.provider.Settings
+import android.text.TextUtils
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.widget.Button
-import android.widget.RadioGroup
-import android.widget.TextView
+import android.view.accessibility.AccessibilityManager
 import androidx.fragment.app.Fragment
-import androidx.lifecycle.LifecycleOwner
 import com.example.app404.databinding.FragmentChecksBinding
 
 class ChecksFragment : Fragment() {
 
-    private lateinit var binding: FragmentChecksBinding
+    private var _binding: FragmentChecksBinding? = null
+    private val binding get() = _binding!!
 
     override fun onCreateView(
         inflater: LayoutInflater,
         container: ViewGroup?,
         savedInstanceState: Bundle?
     ): View {
-        binding = FragmentChecksBinding.inflate(inflater, container, false)
+        _binding = FragmentChecksBinding.inflate(inflater, container, false)
         return binding.root
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-
         val context = requireContext()
+        val prefs = RulesPrefs.create(context)
+
+        if (prefs.serviceMode() == "active") {
+            binding.radioMode.check(R.id.rb_active)
+        } else {
+            binding.radioMode.check(R.id.rb_monitor)
+        }
 
         binding.radioMode.setOnCheckedChangeListener { _, checkedId ->
             val mode = if (checkedId == R.id.rb_active) "active" else "monitor"
-            RulesPrefs.create(context).saveServiceMode(mode)
+            prefs.saveServiceMode(mode)
             updateBanner()
         }
 
@@ -46,6 +51,11 @@ class ChecksFragment : Fragment() {
         updateBanner()
     }
 
+    override fun onDestroyView() {
+        super.onDestroyView()
+        _binding = null
+    }
+
     private fun updateBanner() {
         val context = requireContext()
         val prefs = RulesPrefs.create(context)
@@ -53,29 +63,38 @@ class ChecksFragment : Fragment() {
         val accessibilityEnabled = isAccessibilityEnabled(context)
         val overlayPermission = Settings.canDrawOverlays(context)
 
-        val bannerText = if (!engineEnabled) {
-            context.getString(R.string.engine_off)
-        } else if (!accessibilityEnabled) {
-            context.getString(R.string.accessibility_missing)
-        } else if (!overlayPermission) {
-            context.getString(R.string.overlay_off)
-        } else {
-            context.getString(R.string.all_ready)
+        val ready = engineEnabled && accessibilityEnabled && overlayPermission
+        binding.diagnosticBanner.text = when {
+            !engineEnabled -> context.getString(R.string.engine_off)
+            !accessibilityEnabled -> context.getString(R.string.accessibility_missing)
+            !overlayPermission -> context.getString(R.string.overlay_off)
+            else -> "Everything is working (${prefs.serviceMode().uppercase()} mode)"
         }
-
-        binding.diagnosticBanner.text = bannerText
         binding.diagnosticBanner.setTextColor(
-            if (bannerText == context.getString(R.string.all_ready)) {
-                context.resources.getColor(R.color.green_accept, null)
-            } else {
-                context.resources.getColor(R.color.red_reject, null)
-            }
+            context.resources.getColor(if (ready) R.color.green_accept else R.color.red_reject, null)
         )
     }
 
     private fun isAccessibilityEnabled(context: Context): Boolean {
-        val manager = context.getSystemService(Context.ACCESSIBILITY_SERVICE) as android.view.accessibility.AccessibilityManager
-        return manager.isEnabled()
+        val am = context.getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager
+        val enabledServices = am?.getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK)
+        if (enabledServices != null) {
+            for (info in enabledServices) {
+                if (info.resolveInfo?.serviceInfo?.packageName == context.packageName) return true
+            }
+        }
+        val expectedComponent = "${context.packageName}/${BookingAccessibilityService::class.java.name}"
+        val settingValue = Settings.Secure.getString(
+            context.contentResolver,
+            Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
+        ) ?: return false
+
+        val splitter = TextUtils.SimpleStringSplitter(':')
+        splitter.setString(settingValue)
+        while (splitter.hasNext()) {
+            if (splitter.next().equals(expectedComponent, ignoreCase = true)) return true
+        }
+        return false
     }
 
     companion object {

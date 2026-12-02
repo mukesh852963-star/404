@@ -6,7 +6,7 @@ class RulesPrefs(private val sp: SharedPreferences) {
     fun engineEnabled(): Boolean = sp.getBoolean("engine_enabled", false)
     fun setEngineEnabled(v: Boolean) = sp.edit().putBoolean("engine_enabled", v).apply()
     fun saveEngineEnabled(v: Boolean) = setEngineEnabled(v)
-    fun serviceMode(): String = sp.getString("service_mode", "off") ?: "off"
+    fun serviceMode(): String = sp.getString("service_mode", "monitor") ?: "monitor"
     fun saveServiceMode(v: String) = sp.edit().putString("service_mode", v).apply()
     fun allowBike(): Boolean = sp.getBoolean("allow_bike", true)
     fun setAllowBike(v: Boolean) = sp.edit().putBoolean("allow_bike", v).apply()

@@ -13,7 +13,11 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.accessibility.AccessibilityManager
 import androidx.fragment.app.Fragment
+import androidx.lifecycle.lifecycleScope
 import com.example.app404.databinding.FragmentStatusBinding
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class StatusFragment : Fragment() {
 
@@ -75,12 +79,15 @@ class StatusFragment : Fragment() {
             context.sendBroadcast(toggleIntent)
 
             if (nextState) {
-                try {
-                    val serviceIntent = Intent(context, BookingAccessibilityService::class.java)
-                    context.startService(serviceIntent)
-                } catch (e: Exception) {
-                    e.printStackTrace()
+                if (prefs.floatingButton() && Settings.canDrawOverlays(context)) {
+                    try {
+                        context.startService(Intent(context, OverlayService::class.java))
+                    } catch (_: Exception) { }
                 }
+            } else {
+                try {
+                    context.stopService(Intent(context, OverlayService::class.java))
+                } catch (_: Exception) { }
             }
             updateStatus()
         }
@@ -103,9 +110,7 @@ class StatusFragment : Fragment() {
         val enabledServices = am?.getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK)
         if (enabledServices != null) {
             for (info in enabledServices) {
-                if (info.resolveInfo?.serviceInfo?.packageName == context.packageName) {
-                    return true
-                }
+                if (info.resolveInfo?.serviceInfo?.packageName == context.packageName) return true
             }
         }
         val expectedComponent = "${context.packageName}/${BookingAccessibilityService::class.java.name}"
@@ -122,9 +127,7 @@ class StatusFragment : Fragment() {
             if (componentName.equals(expectedComponent, ignoreCase = true) ||
                 componentName.equals(expectedShort, ignoreCase = true) ||
                 componentName.startsWith("${context.packageName}/", ignoreCase = true)
-            ) {
-                return true
-            }
+            ) return true
         }
         return false
     }
@@ -137,48 +140,54 @@ class StatusFragment : Fragment() {
         binding.permBatteryStatus.text = if (pmIgnored) "Granted" else "Not granted"
         binding.btnBatteryGrant.visibility = if (pmIgnored) View.GONE else View.VISIBLE
         binding.permBatteryStatus.setTextColor(
-            context.resources.getColor(
-                if (pmIgnored) R.color.green_accept else R.color.red_reject,
-                null
-            )
+            context.resources.getColor(if (pmIgnored) R.color.green_accept else R.color.red_reject, null)
         )
 
         val overlayPermission = Settings.canDrawOverlays(context)
         binding.permFloatingStatus.text = if (overlayPermission) "Granted" else "Not granted"
         binding.btnFloatingGrant.visibility = if (overlayPermission) View.GONE else View.VISIBLE
         binding.permFloatingStatus.setTextColor(
-            context.resources.getColor(
-                if (overlayPermission) R.color.green_accept else R.color.red_reject,
-                null
-            )
+            context.resources.getColor(if (overlayPermission) R.color.green_accept else R.color.red_reject, null)
         )
 
         val accessibilityGranted = isAccessibilityEnabled(context)
         binding.permReadingStatus.text = if (accessibilityGranted) "Granted" else "Not granted"
         binding.btnReadGrant.visibility = if (accessibilityGranted) View.GONE else View.VISIBLE
         binding.permReadingStatus.setTextColor(
-            context.resources.getColor(
-                if (accessibilityGranted) R.color.green_accept else R.color.red_reject,
-                null
-            )
+            context.resources.getColor(if (accessibilityGranted) R.color.green_accept else R.color.red_reject, null)
         )
 
         val prefs = RulesPrefs.create(context)
         val engineOn = prefs.engineEnabled()
-        binding.engineStatus.text = if (engineOn) "ON" else "OFF"
+        val mode = prefs.serviceMode().uppercase()
+
+        binding.heroBadge.text = if (engineOn) "ON" else "OFF"
+        binding.heroTitle.text = if (engineOn) "404 is running ($mode)" else "404 is paused"
+        binding.heroSubtitle.text = if (engineOn) {
+            if (mode == "ACTIVE") "Matching bookings will be accepted automatically"
+            else "Monitoring bookings and logging rule decisions"
+        } else {
+            "Turn on engine to watch Rapido & Uber cards"
+        }
+
+        binding.engineStatus.text = if (engineOn) "• LIVE" else "OFF"
         binding.engineStatus.setTextColor(
-            context.resources.getColor(
-                if (engineOn) R.color.green_accept else R.color.red_reject,
-                null
-            )
+            context.resources.getColor(if (engineOn) R.color.green_accept else R.color.red_reject, null)
         )
         binding.btnToggleEngine.text = if (engineOn) "Turn 404 off" else "Turn 404 on"
-        binding.btnToggleEngine.setBackgroundColor(
-            context.resources.getColor(
-                if (engineOn) R.color.red_reject else R.color.accent_blue,
-                null
-            )
-        )
+
+        viewLifecycleOwner.lifecycleScope.launch {
+            val counts = withContext(Dispatchers.IO) {
+                val logs = AppDatabase.getInstance(context).bookingDao().getAllOnce()
+                val acc = logs.count { it.status == "ACCEPTED" }
+                val dec = logs.count { it.status != "ACCEPTED" }
+                Pair(acc, dec)
+            }
+            if (_binding != null) {
+                binding.todayAcceptedCount.text = counts.first.toString()
+                binding.todayDeclinedCount.text = counts.second.toString()
+            }
+        }
     }
 
     companion object {
