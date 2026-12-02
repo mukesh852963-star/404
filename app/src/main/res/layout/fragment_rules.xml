@@ -372,7 +372,7 @@
                 android:id="@+id/chk_floating_button"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Floating button" />
+                android:text="Floating button:  " />
 
             <CheckBox
                 android:id="@+id/chk_screen_off_wake"

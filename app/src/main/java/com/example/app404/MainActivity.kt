@@ -25,6 +25,7 @@ class MainActivity : AppCompatActivity() {
         checksFragment = ChecksFragment()
 
         val bottomNav = binding.bottomNavigation
+        bottomNav.labelVisibilityMode = com.google.android.material.navigation.NavigationBarView.LABEL_VISIBILITY_LABELED
 
         bottomNav.setOnItemSelectedListener { item ->
             when (item.itemId) {

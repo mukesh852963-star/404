@@ -31,6 +31,7 @@ class ActivityFragment : Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+        try {
 
         adapter = BookingLogAdapter()
         binding.rvBookings.layoutManager = LinearLayoutManager(requireContext())
@@ -64,19 +65,29 @@ class ActivityFragment : Fragment() {
         }
 
         loadBookings()
+        } catch (e: Exception) {
+            android.widget.Toast.makeText(requireContext(), "Activity error: ${e.message}", android.widget.Toast.LENGTH_LONG).show()
+        }
     }
 
     private fun loadBookings() {
         CoroutineScope(Dispatchers.IO).launch {
-            val dao = AppDatabase.getInstance(requireContext()).bookingDao()
+            try {
+                val dao = AppDatabase.getInstance(requireContext()).bookingDao()
             val all = dao.getTodayFlow(System.currentTimeMillis() - 86400000).first()
-            adapter.submitList(all.toMutableList() as java.util.List<BookingLogEntity>)
+            adapter.submitList(ArrayList(all))
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
         }
     }
 
     override fun onResume() {
         super.onResume()
         loadBookings()
+        } catch (e: Exception) {
+            android.widget.Toast.makeText(requireContext(), "Activity error: ${e.message}", android.widget.Toast.LENGTH_LONG).show()
+        }
     }
 
     companion object {

@@ -12,7 +12,7 @@
         android:layout_marginBottom="16dp"
         android:background="@color/card_bg"
         android:padding="12dp"
-        android:textSize="14sp" />
+        android:textSize="16sp" />
 
     <!-- Mode selector -->
     <LinearLayout
@@ -70,14 +70,14 @@
                 android:layout_weight="1"
                 android:text="@string/low_fare"
                 android:textColor="@color/grey_neutral"
-                android:textSize="12sp" />
+                android:textSize="15sp" />
             <TextView
                 android:id="@+id/cnt_low_fare"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="0"
                 android:textColor="@color/red_reject"
-                android:textSize="12sp" />
+                android:textSize="15sp" />
         </LinearLayout>
 
         <LinearLayout
@@ -92,14 +92,14 @@
                 android:layout_weight="1"
                 android:text="@string/far_pickup"
                 android:textColor="@color/grey_neutral"
-                android:textSize="12sp" />
+                android:textSize="15sp" />
             <TextView
                 android:id="@+id/cnt_far_pickup"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="0"
                 android:textColor="@color/red_reject"
-                android:textSize="12sp" />
+                android:textSize="15sp" />
         </LinearLayout>
 
         <LinearLayout
@@ -114,14 +114,14 @@
                 android:layout_weight="1"
                 android:text="@string/distance_out_of_range"
                 android:textColor="@color/grey_neutral"
-                android:textSize="12sp" />
+                android:textSize="15sp" />
             <TextView
                 android:id="@+id/cnt_distance_range"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="0"
                 android:textColor="@color/red_reject"
-                android:textSize="12sp" />
+                android:textSize="15sp" />
         </LinearLayout>
 
         <LinearLayout
@@ -136,14 +136,14 @@
                 android:layout_weight="1"
                 android:text="@string/blocked_area"
                 android:textColor="@color/grey_neutral"
-                android:textSize="12sp" />
+                android:textSize="15sp" />
             <TextView
                 android:id="@+id/cnt_blocked_area"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="0"
                 android:textColor="@color/red_reject"
-                android:textSize="12sp" />
+                android:textSize="15sp" />
         </LinearLayout>
 
         <LinearLayout
@@ -158,14 +158,14 @@
                 android:layout_weight="1"
                 android:text="@string/wrong_vehicle"
                 android:textColor="@color/grey_neutral"
-                android:textSize="12sp" />
+                android:textSize="15sp" />
             <TextView
                 android:id="@+id/cnt_wrong_vehicle"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="0"
                 android:textColor="@color/red_reject"
-                android:textSize="12sp" />
+                android:textSize="15sp" />
         </LinearLayout>
 
     </LinearLayout>
