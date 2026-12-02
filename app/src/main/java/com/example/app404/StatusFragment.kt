@@ -3,6 +3,7 @@ package com.example.app404
 import android.accessibilityservice.AccessibilityServiceInfo
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.os.PowerManager
 import android.provider.Settings
@@ -32,7 +33,7 @@ class StatusFragment : Fragment() {
         super.onViewCreated(view, savedInstanceState)
         val context = requireContext()
 
-                binding.btnReadGrant.setOnClickListener {
+        binding.btnReadGrant.setOnClickListener {
             val intent = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).apply {
                 val componentName = "${context.packageName}/${BookingAccessibilityService::class.java.name}"
                 putExtra(":settings:fragment_args_key", componentName)
@@ -45,7 +46,7 @@ class StatusFragment : Fragment() {
         binding.btnFloatingGrant.setOnClickListener {
             val intent = Intent(
                 Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                android.net.Uri.parse("package:${context.packageName}")
+                Uri.parse("package:${context.packageName}")
             )
             startActivity(intent)
         }
@@ -54,7 +55,7 @@ class StatusFragment : Fragment() {
             try {
                 val intent = Intent(
                     Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
-                    android.net.Uri.parse("package:${context.packageName}")
+                    Uri.parse("package:${context.packageName}")
                 )
                 startActivity(intent)
             } catch (e: Exception) {
@@ -67,7 +68,6 @@ class StatusFragment : Fragment() {
             val nextState = !prefs.engineEnabled()
             prefs.saveEngineEnabled(nextState)
 
-            // Service को भी तुरंत broadcast से सूचित करें
             val toggleIntent = Intent("com.example.app404.ACTION_TOGGLE_ENGINE").apply {
                 setPackage(context.packageName)
                 putExtra("engine_enabled", nextState)
