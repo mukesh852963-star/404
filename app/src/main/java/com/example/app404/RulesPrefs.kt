@@ -3,6 +3,8 @@ import android.content.Context
 import android.content.SharedPreferences
 
 class RulesPrefs(private val sp: SharedPreferences) {
+    fun engineEnabled(): Boolean = sp.getBoolean("engine_enabled", false)
+    fun setEngineEnabled(v: Boolean) = sp.edit().putBoolean("engine_enabled", v).apply()
     fun allowBike(): Boolean = sp.getBoolean("allow_bike", true)
     fun setAllowBike(v: Boolean) = sp.edit().putBoolean("allow_bike", v).apply()
     fun allowAuto(): Boolean = sp.getBoolean("allow_auto", true)
