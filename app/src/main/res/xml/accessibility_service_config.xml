@@ -7,4 +7,5 @@
     android:description="@string/accessibility_service_description"
     android:notificationTimeoutMillis="100"
     android:settingsFlags="flagDefault"
-    android:accessibilityScrollFlags="flagScrollToTop|flagScrollToEnd" />
+    android:accessibilityScrollFlags="flagScrollToTop|flagScrollToEnd" /
+    xmlns:android="http://schemas.android.com/apk/res/android">
