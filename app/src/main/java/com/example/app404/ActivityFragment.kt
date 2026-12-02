@@ -70,7 +70,7 @@ class ActivityFragment : Fragment() {
         CoroutineScope(Dispatchers.IO).launch {
             val dao = AppDatabase.getInstance(requireContext()).bookingDao()
             val all = dao.getTodayFlow(System.currentTimeMillis() - 86400000).first()
-            adapter.submitList(all)
+            adapter.submitList(ArrayList(all))
         }
     }
 

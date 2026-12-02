@@ -72,7 +72,7 @@ class BookingAccessibilityService : AccessibilityService() {
         }
 
         CoroutineScope(Dispatchers.IO).launch {
-            saveLog(booking, reason)
+            saveLog(booking, reason ?: "")
         }
     }
 
