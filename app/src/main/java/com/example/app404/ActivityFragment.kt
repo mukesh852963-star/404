@@ -85,7 +85,7 @@ class ActivityFragment : Fragment() {
                 } else {
                     all.filter { it.status == "ACCEPTED" }
                 }
-                adapter.submitList(filtered)
+                adapter.submitList(filtered.toMutableList() as java.util.List<BookingLogEntity>)
             } catch (e: Exception) {
                 e.printStackTrace()
             }
