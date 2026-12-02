@@ -2,7 +2,7 @@ package com.example.app404
 
 class RuleEngine(private val prefs: RulesPrefs) {
 
-    fun evaluate(b: BookingParser.ParsedBooking): String? {
+    fun evaluate(b: ParsedBooking): String? {
         val allowedTypes = setOf("Bike", "Auto", "Parcel", "Cab")
         if (!allowedTypes.contains(b.bookingType)) {
             return "Declined: Wrong vehicle type"

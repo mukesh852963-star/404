@@ -15,14 +15,20 @@ data class ParsedBooking(
 
 class BookingParser {
 
-    fun parse(window: AccessibilityNodeInfo): ParsedBooking? {
-        val appName = window.appId ?: return null
-        val packageName = window.appId ?: ""
-        val root = window.root
-        if (root == null) return null
+    companion object {
+        private val ACCEPT_BUTTONS = listOf("accept", "confirm", "take ride", "book", "yes", "go")
+    }
 
-        val displayText = rootText(root)
-        val acceptText = findText(root, ACCEPT_BUTTONS)
+    fun parse(root: AccessibilityNodeInfo?): ParsedBooking? {
+        if (root == null) return null
+        val packageName = root.packageName?.toString() ?: return null
+        val displayText = readText(root)
+        if (displayText.isBlank()) return null
+
+        val acceptText = findText(root) { text ->
+            val lower = text.trim().lowercase()
+            ACCEPT_BUTTONS.any { lower == it || lower.contains(it) }
+        }
 
         val fare = extractFare(displayText)
         val pickupKm = extractPickupKm(displayText)
@@ -37,84 +43,79 @@ class BookingParser {
             tripKm = tripKm,
             dropPickup = dropPickup,
             acceptButtonText = acceptText,
-            confidence = if (fare != null && dropPickup.isNotBlank()) 1.0f else 0.5f
+            confidence = if (fare != null && dropPickup.isNotBlank()) 1.0f else 0.4f
         )
     }
 
-    private fun rootText(node: AccessibilityNodeInfo): String {
+    private fun readText(node: AccessibilityNodeInfo): String {
         val sb = StringBuilder()
         collectText(node, sb)
         return sb.toString()
     }
 
     private fun collectText(node: AccessibilityNodeInfo, sb: StringBuilder) {
+        val own = node.text?.toString()
+        if (!own.isNullOrBlank()) {
+            sb.append(own).append(' ')
+        }
         for (i in 0 until node.childCount) {
             val child = node.getChild(i) ?: continue
             collectText(child, sb)
-            for (j in 0 until child.eventCount) {
-                sb.append(child.getText(j)?.toStringOrNull ?: "").append(' ')
-            }
         }
     }
 
     private fun findText(node: AccessibilityNodeInfo, predicate: (String) -> Boolean): String? {
+        val own = node.text?.toString()
+        if (!own.isNullOrBlank() && predicate(own)) return own
         for (i in 0 until node.childCount) {
             val child = node.getChild(i) ?: continue
-            val text = child.text?.toString()
-            if (text != null && predicate(text)) return text
             val found = findText(child, predicate)
             if (found != null) return found
         }
         return null
     }
 
+    private fun appDisplayName(pkg: String): String = when {
+        pkg.contains("rapido", ignoreCase = true) -> "Rapido"
+        pkg.contains("uber", ignoreCase = true) -> "Uber"
+        pkg.contains("ola", ignoreCase = true) -> "Ola"
+        pkg.contains("porter", ignoreCase = true) -> "Porter"
+        else -> pkg
+    }
+
+    private fun detectBookingType(text: String): String = when {
+        text.contains("auto", ignoreCase = true) -> "Auto"
+        text.contains("parcel", ignoreCase = true) -> "Parcel"
+        text.contains("cab", ignoreCase = true) -> "Cab"
+        else -> "Bike"
+    }
+
     private fun extractFare(text: String): Double? {
-        val regex = Regex("(?:₹|INR|Rs\\.?)\\s?([0-9]{1,3}(?:[0-9]{3})*(?:\\.[0-9]{1,2})?)")
+        val regex = Regex("""(?:₹|rs\.?|inr)\s*([0-9]+(?:\.[0-9]+)?)""", RegexOption.IGNORE_CASE)
         val match = regex.find(text) ?: return null
         return match.groupValues[1].toDoubleOrNull()
     }
 
     private fun extractPickupKm(text: String): Double {
-        val regex = Regex("(?i)(?:pickup|from)\\s*[:]?\\s*(\\d+(?:\\.\\d+)?)")
-        val match = regex.find(text)
-        return match?.groupValues[1]?.toDoubleOrNull() ?: 0.0
+        val regex = Regex("""(?:pickup|away|from)[^0-9]{0,12}([0-9]+(?:\.[0-9]+)?)\s*km""", RegexOption.IGNORE_CASE)
+        val match = regex.find(text) ?: return 0.0
+        return match.groupValues[1].toDoubleOrNull() ?: 0.0
     }
 
     private fun extractTripKm(text: String): Double {
-        val regex = Regex("(?i)(?:trip|ride|journey|distance)\\s*[:]?\\s*(\\d+(?:\\.\\d+)?)")
-        val match = regex.find(text)
-        return match?.groupValues[1]?.toDoubleOrNull() ?: 0.0
+        val regex = Regex("""(?:trip|ride|journey|distance|drop)[^0-9]{0,12}([0-9]+(?:\.[0-9]+)?)\s*km""", RegexOption.IGNORE_CASE)
+        val match = regex.find(text) ?: return 0.0
+        return match.groupValues[1].toDoubleOrNull() ?: 0.0
     }
 
     private fun extractDropPickup(text: String): String {
-        val pickupIdx = text.indexOf("Pickup")
-        val dropIdx = text.indexOf("Drop")
+        val pickupIdx = text.indexOf("Pickup", ignoreCase = true)
+        val dropIdx = text.indexOf("Drop", ignoreCase = true)
         return when {
-            pickupIdx >= 0 && dropIdx >= 0 -> text.substring(pickupIdx, dropIdx).trim()
+            pickupIdx >= 0 && dropIdx > pickupIdx -> text.substring(pickupIdx, dropIdx).trim()
             pickupIdx >= 0 -> text.substring(pickupIdx).trim()
             dropIdx >= 0 -> text.substring(dropIdx).trim()
-            else -> text.trim()
+            else -> text.take(120).trim()
         }
-    }
-
-    private fun detectBookingType(text: String): String {
-        return when {
-            text.contains("bike", ignoreCase = true) -> "Bike"
-            text.contains("auto", ignoreCase = true) -> "Auto"
-            text.contains("parcel", ignoreCase = true) -> "Parcel"
-            text.contains("cab", ignoreCase = true) -> "Cab"
-            else -> "Bike"
-        }
-    }
-
-    private fun appDisplayName(packageName: String): String = when {
-        packageName.contains("rapido", ignoreCase = true) -> "Rapido"
-        packageName.contains("ubercab", ignoreCase = true) -> "Uber"
-        packageName.contains("porter", ignoreCase = true) -> "Porter"
-        else -> packageName
-    }
-
-    companion object {
-        val ACCEPT_BUTTONS = Regex("(?i)(accept|approve|yes|confirm|confirm booking|cab confirm)")
     }
 }
