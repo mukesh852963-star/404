@@ -12,6 +12,8 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.view.accessibility.AccessibilityManager
+import android.widget.Toast
+import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import com.example.app404.databinding.FragmentStatusBinding
@@ -69,22 +71,21 @@ class StatusFragment : Fragment() {
 
         binding.btnToggleEngine.setOnClickListener {
             val prefs = RulesPrefs.create(context)
-            val nextState = !prefs.engineEnabled()
-            prefs.saveEngineEnabled(nextState)
-
-            val toggleIntent = Intent("com.example.app404.ACTION_TOGGLE_ENGINE").apply {
-                setPackage(context.packageName)
-                putExtra("engine_enabled", nextState)
-            }
-            context.sendBroadcast(toggleIntent)
-
-            if (nextState) {
-                if (prefs.floatingButton() && Settings.canDrawOverlays(context)) {
+            val currentlyOn = prefs.engineEnabled() && isAccessibilityEnabled(context)
+            if (!currentlyOn) {
+                if (!isAccessibilityEnabled(context)) {
+                    Toast.makeText(context, "Pehle 'Read the booking card' permission Grant karein", Toast.LENGTH_LONG).show()
+                    binding.btnReadGrant.performClick()
+                    return@setOnClickListener
+                }
+                prefs.saveEngineEnabled(true)
+                if (Settings.canDrawOverlays(context)) {
                     try {
-                        context.startService(Intent(context, OverlayService::class.java))
+                        ContextCompat.startForegroundService(context, Intent(context, OverlayService::class.java))
                     } catch (_: Exception) { }
                 }
             } else {
+                prefs.saveEngineEnabled(false)
                 try {
                     context.stopService(Intent(context, OverlayService::class.java))
                 } catch (_: Exception) { }
@@ -177,8 +178,17 @@ class StatusFragment : Fragment() {
         )
 
         val prefs = RulesPrefs.create(context)
-        val engineOn = prefs.engineEnabled()
+        if (prefs.engineEnabled() && !accessibilityGranted) {
+            prefs.saveEngineEnabled(false)
+        }
+        val engineOn = prefs.engineEnabled() && accessibilityGranted
         val mode = prefs.serviceMode().uppercase()
+
+        if (engineOn && overlayPermission) {
+            try {
+                ContextCompat.startForegroundService(context, Intent(context, OverlayService::class.java))
+            } catch (_: Exception) { }
+        }
 
         binding.heroBadge.text = if (engineOn) "ON" else "OFF"
         binding.heroTitle.text = if (engineOn) "404 is running ($mode)" else "404 is paused"
@@ -186,7 +196,8 @@ class StatusFragment : Fragment() {
             if (mode == "ACTIVE") "Matching bookings will be accepted automatically"
             else "Monitoring bookings and logging rule decisions"
         } else {
-            "Turn on engine to watch Rapido & Uber cards"
+            if (!accessibilityGranted) "Grant 'Read the booking card' permission first"
+            else "Turn on engine to watch Rapido & Uber cards"
         }
 
         binding.engineStatus.text = if (engineOn) "• LIVE" else "OFF"

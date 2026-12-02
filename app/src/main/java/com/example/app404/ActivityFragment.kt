@@ -9,10 +9,9 @@ import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.example.app404.databinding.FragmentActivityBinding
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.util.Calendar
 
 class ActivityFragment : Fragment() {
@@ -21,6 +20,7 @@ class ActivityFragment : Fragment() {
     private val binding get() = _binding!!
     private lateinit var adapter: BookingLogAdapter
     private var selectedDayOffset = 0
+    private var collectJob: Job? = null
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -60,7 +60,7 @@ class ActivityFragment : Fragment() {
         }
     }
 
-    private fun getStartTime(offsetDays: Int): Long {
+    private fun getStartTimeSeconds(offsetDays: Int): Long {
         val cal = Calendar.getInstance()
         cal.set(Calendar.HOUR_OF_DAY, 0)
         cal.set(Calendar.MINUTE, 0)
@@ -69,23 +69,25 @@ class ActivityFragment : Fragment() {
         if (offsetDays != 0) {
             cal.add(Calendar.DAY_OF_YEAR, offsetDays)
         }
-        return cal.timeInMillis
+        return cal.timeInMillis / 1000L
     }
 
     private fun loadBookings() {
-        viewLifecycleOwner.lifecycleScope.launch {
+        collectJob?.cancel()
+        collectJob = viewLifecycleOwner.lifecycleScope.launch {
             try {
                 val dao = AppDatabase.getInstance(requireContext()).bookingDao()
-                val startTime = getStartTime(selectedDayOffset)
-                val all = withContext(Dispatchers.IO) {
-                    dao.getTodayFlow(startTime).first()
+                val startSec = getStartTimeSeconds(selectedDayOffset)
+                dao.getTodayFlow(startSec).collectLatest { all ->
+                    if (_binding == null) return@collectLatest
+                    val filtered = if (binding.rbRides.isChecked) {
+                        all
+                    } else {
+                        all.filter { it.status == "ACCEPTED" }
+                    }
+                    @Suppress("UNCHECKED_CAST")
+                    adapter.submitList(filtered.toMutableList() as java.util.List<BookingLogEntity>)
                 }
-                val filtered = if (binding.rbRides.isChecked) {
-                    all
-                } else {
-                    all.filter { it.status == "ACCEPTED" }
-                }
-                adapter.submitList(filtered.toMutableList() as java.util.List<BookingLogEntity>)
             } catch (e: Exception) {
                 e.printStackTrace()
             }
@@ -94,6 +96,7 @@ class ActivityFragment : Fragment() {
 
     override fun onDestroyView() {
         super.onDestroyView()
+        collectJob?.cancel()
         _binding = null
     }
 
