@@ -93,8 +93,6 @@
     <string name="pickup_km">Pickup km</string>
     <string name="trip_km">Trip km</string>
     <string name="drop_pickup">Drop/Pickup</string>
-    <string name="accepted">ACCEPTED</string>
-    <string name="declined">DECLINED</string>
 
     <string name="reason_accepted">Accepted: ₹%1$d | %2$s pickup | %3$s trip</string>
     <string name="reason_low_fare">Declined: Low fare</string>
@@ -103,7 +101,6 @@
     <string name="reason_blocked_area">Declined: Blocked area matched</string>
     <string name="reason_wrong_vehicle">Declined: Wrong vehicle type</string>
 
-    <string name="engine_off">Engine is switched off</string>
     <string name="accessibility_missing">Accessibility permission missing</string>
     <string name="overlay_off">Overlay permission off</string>
     <string name="all_ready">All systems ready</string>
