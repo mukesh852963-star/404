@@ -37,7 +37,9 @@ class BookingAccessibilityService : AccessibilityService() {
         info.flags = AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
         info.notificationTimeout = 100
         setServiceInfo(info)
-        engineActive = RulesPrefs.create(this).engineEnabled()
+        val prefs = RulesPrefs.create(this)
+        engineActive = prefs.engineEnabled()
+        mode = prefs.serviceMode()
         _statusFlow.value = _statusFlow.value.copy(serviceConnected = true)
     }
 
@@ -77,18 +79,29 @@ class BookingAccessibilityService : AccessibilityService() {
         }
     }
 
-    private fun clickAccept(root: AccessibilityNodeInfo, acceptButtonText: String?) {
-        if (acceptButtonText != null) {
-            for (i in 0 until root.childCount) {
-                val child = root.getChild(i) ?: continue
-                val text = child.text?.toString()
-                if (text != null && ACCEPT_BUTTONS.matches(text)) {
-                    child.performAction(AccessibilityNodeInfo.ACTION_CLICK)
-                    return
+    private fun findAndClickRecursive(node: AccessibilityNodeInfo?): Boolean {
+        if (node == null) return false
+        val txt = (node.text?.toString() ?: node.contentDescription?.toString() ?: "").trim()
+        if (txt.isNotEmpty() && ACCEPT_BUTTONS.matches(txt)) {
+            var target: AccessibilityNodeInfo? = node
+            while (target != null) {
+                if (target.isClickable && target.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
+                    return true
                 }
+                target = target.parent
             }
         }
-        performGlobalAction(GLOBAL_ACTION_BACK)
+        for (i in 0 until node.childCount) {
+            if (findAndClickRecursive(node.getChild(i))) return true
+        }
+        return false
+    }
+
+    private fun clickAccept(root: AccessibilityNodeInfo, acceptButtonText: String?) {
+        if (findAndClickRecursive(root)) return
+        windows?.forEach { w ->
+            if (findAndClickRecursive(w.root)) return
+        }
     }
 
     private fun saveLog(booking: ParsedBooking, reason: String) {
