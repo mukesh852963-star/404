@@ -145,7 +145,7 @@ class BookingAccessibilityService : AccessibilityService() {
     private fun tapCoordinates(x: Float, y: Float): Boolean {
         val path = Path().apply { moveTo(x, y) }
         val gesture = GestureDescription.Builder()
-            .addStroke(GestureDescription.StrokeDescription(path, 0L, 40L))
+            .addStroke(GestureDescription.StrokeDescription(path, 0L, 12L))
             .build()
         return dispatchGesture(gesture, null, null)
     }
