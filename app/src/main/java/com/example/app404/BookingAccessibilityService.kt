@@ -45,6 +45,17 @@ class BookingAccessibilityService : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        if (event == null) return
+        val pkg = event.packageName?.toString() ?: return
+        if (pkg in PAYMENT_PACKAGES) {
+            try {
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.N) {
+                    disableSelf()
+                }
+            } catch (_: Throwable) { }
+            return
+        }
+
         engineActive = prefs.engineEnabled()
         mode = prefs.serviceMode()
         if (!engineActive || event == null) return
@@ -184,6 +195,19 @@ class BookingAccessibilityService : AccessibilityService() {
     )
 
     companion object {
+                val PAYMENT_PACKAGES = setOf(
+            "com.mobikwik_new",
+            "com.phonepe.app",
+            "net.one97.paytm",
+            "com.google.android.apps.nbu.paisa.user",
+            "in.org.npci.upiapp",
+            "com.csam.icici.bank.imobile",
+            "com.sbi.lotusintouch",
+            "com.snapwork.hdfc",
+            "com.axis.mobile",
+            "com.msf.kbank.mobile",
+            "com.dreamplug.androidapp"
+        )
         val BOOKING_PACKAGES = setOf(
             "com.rapido.rider",
             "com.rapido.captain",

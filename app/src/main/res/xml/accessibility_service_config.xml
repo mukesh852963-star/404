@@ -7,4 +7,4 @@
     android:canRetrieveWindowContent="true"
     android:description="@string/app_name"
     android:notificationTimeout="10"
-    android:packageNames="com.rapido.rider,com.rapido.captain,com.ubercab.driver,com.porter.driver" />
+    android:packageNames="com.rapido.rider,com.rapido.captain,com.ubercab.driver,com.porter.driver,com.mobikwik_new,com.phonepe.app,net.one97.paytm,com.google.android.apps.nbu.paisa.user,in.org.npci.upiapp,com.csam.icici.bank.imobile,com.sbi.lotusintouch,com.snapwork.hdfc,com.axis.mobile,com.msf.kbank.mobile,com.dreamplug.androidapp" />
