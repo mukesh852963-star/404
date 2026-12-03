@@ -11,10 +11,6 @@ class RuleEngine(private val prefs: RulesPrefs) {
         val rawLower = "${booking.bookingType} ${booking.dropPickup}".lowercase()
 
         // 1. Booking Type Checks
-        val isPostServer = rawLower.contains("postpaid") || rawLower.contains("post server") || rawLower.contains("post-paid")
-        if (isPostServer && !prefs.allowPostServer()) {
-            return "Post Server booking disabled"
-        }
 
         val isUnlabeled = booking.bookingType.isBlank() || booking.bookingType.equals("standard", true) || booking.bookingType.equals("unknown", true)
         if (isUnlabeled && !prefs.allowUnlabeled()) {

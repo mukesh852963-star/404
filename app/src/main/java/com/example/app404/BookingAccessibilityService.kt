@@ -241,39 +241,24 @@ class BookingAccessibilityService : AccessibilityService() {
 
     private fun performHumanThumbTap(root: AccessibilityNodeInfo, label: String?, delayRangeMs: LongRange) {
         val targetNode = findClickableAcceptNode(root, label) ?: return
-        val rect = Rect()
-        targetNode.getBoundsInScreen(rect)
+        val rect = Rect(); targetNode.getBoundsInScreen(rect)
         if (rect.width() <= 4 || rect.height() <= 4) return
-
-        // Human thumb touches randomly within inner 44% width x 36% height of the button (not exact center)
-        val spreadX = (rect.width() * 0.22f).toInt().coerceAtLeast(4)
-        val spreadY = (rect.height() * 0.18f).toInt().coerceAtLeast(3)
-        val startX = (rect.centerX() + Random.nextInt(-spreadX, spreadX + 1))
-            .coerceIn(rect.left + 6, rect.right - 6).toFloat()
-        val startY = (rect.centerY() + Random.nextInt(-spreadY, spreadY + 1))
-            .coerceIn(rect.top + 6, rect.bottom - 6).toFloat()
-
-        // Natural 2-5px thumb roll / micro-drift during press
-        val endX = (startX + Random.nextInt(-4, 5)).coerceIn(rect.left + 4f, rect.right - 4f)
-        val endY = (startY + Random.nextInt(-3, 4)).coerceIn(rect.top + 4f, rect.bottom - 4f)
-
-        val reactionDelay = Random.nextLong(delayRangeMs.first, delayRangeMs.last)
-        val pressDuration = Random.nextLong(58L, 118L)
-
+        val isBoost = prefs.allowPostServer()
+        val sx = (rect.width() * 0.24f).toInt().coerceAtLeast(5); val sy = (rect.height() * 0.20f).toInt().coerceAtLeast(4)
+        val x1 = (rect.centerX() + Random.nextInt(-sx, sx + 1)).coerceIn(rect.left + 6, rect.right - 6).toFloat()
+        val y1 = (rect.centerY() + Random.nextInt(-sy, sy + 1)).coerceIn(rect.top + 6, rect.bottom - 6).toFloat()
+        val mx = (x1 + Random.nextInt(-4, 5)).coerceIn(rect.left + 4f, rect.right - 4f); val my = (y1 + Random.nextInt(-3, 4)).coerceIn(rect.top + 4f, rect.bottom - 4f)
+        val x2 = (mx + Random.nextInt(-5, 6)).coerceIn(rect.left + 4f, rect.right - 4f); val y2 = (my + Random.nextInt(-4, 5)).coerceIn(rect.top + 4f, rect.bottom - 4f)
+        val delay = if (isBoost) Random.nextLong(10L, 21L) else Random.nextLong(50L, 301L)
+        val dur = Random.nextLong(60L, 120L)
         android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
             try {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                    val path = Path().apply {
-                        moveTo(startX, startY)
-                        lineTo(endX, endY)
-                    }
-                    val gesture = GestureDescription.Builder()
-                        .addStroke(GestureDescription.StrokeDescription(path, 0L, pressDuration))
-                        .build()
-                    dispatchGesture(gesture, null, null)
+                    val p = Path().apply { moveTo(x1, y1); quadTo(mx, my, x2, y2) }
+                    dispatchGesture(GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(p, 0L, dur)).build(), null, null)
                 }
             } catch (_: Throwable) { }
-        }, reactionDelay)
+        }, delay)
     }
 
     private fun findClickableAcceptNode(node: AccessibilityNodeInfo, label: String?): AccessibilityNodeInfo? {

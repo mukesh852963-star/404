@@ -399,7 +399,7 @@ class RulesFragment : Fragment() {
 
         // 1. Booking Type Filter
         val cardTypes = sectionCard("1. Booking Type Filter", true)
-        val swPostServer = addToggle(cardTypes, "Post Server / Postpaid Booking", prefs.allowPostServer()) {}
+        val swBoostService = addToggle(cardTypes, "Boost Service (ON: 10-20ms Fast | OFF: 50-300ms Human)", prefs.allowPostServer()) {}
         val swUnlabeled = addToggle(cardTypes, "Unlabeled Booking (बिना लेबल वाली बुकिंग)", prefs.allowUnlabeled()) {}
         val swExtraTrip = addToggle(cardTypes, "Extra Trip / Multi-Stop Ride", prefs.allowExtraTrip()) {}
 
@@ -497,7 +497,7 @@ class RulesFragment : Fragment() {
             }
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { leftMargin = 14 }
             setOnClickListener {
-                prefs.setAllowPostServer(swPostServer.isChecked)
+                prefs.setAllowPostServer(swBoostService.isChecked)
                 prefs.setAllowUnlabeled(swUnlabeled.isChecked)
                 prefs.setAllowExtraTrip(swExtraTrip.isChecked)
 
