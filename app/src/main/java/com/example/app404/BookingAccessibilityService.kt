@@ -79,10 +79,42 @@ class BookingAccessibilityService : AccessibilityService() {
         } catch (_: Throwable) { }
     }
 
+    private var tts: TextToSpeech? = null
+
+    private fun speakAcceptedRide(booking: ParsedBooking) {
+        if (!prefs.speakOnAccept()) return
+        val farePart = booking.fare?.let { "Total fare ${it.toInt()} rupees." } ?: "Unlabeled fare."
+        val pickupPart = if (booking.pickupKm > 0.0) "Pickup ${booking.pickupKm} kilometer." else ""
+        val locLine = booking.dropPickup.lines()
+            .firstOrNull { it.startsWith("Drop:") || it.startsWith("Location:") || it.startsWith("Pickup:") }
+            ?.replace("Drop:", "Drop at")
+            ?.replace("Location:", "Location")
+            ?.replace("Pickup:", "Pickup from") ?: "${booking.appName} ride"
+        val msg = "${booking.appName} ride accepted. $locLine. $pickupPart $farePart"
+        try {
+            if (tts == null) {
+                tts = TextToSpeech(applicationContext) { status ->
+                    if (status == TextToSpeech.SUCCESS) {
+                        tts?.language = Locale("hi", "IN")
+                        tts?.speak(msg, TextToSpeech.QUEUE_FLUSH, null, "ride_accept_tts")
+                    }
+                }
+            } else {
+                tts?.speak(msg, TextToSpeech.QUEUE_FLUSH, null, "ride_accept_tts")
+            }
+        } catch (_: Throwable) { }
+    }
+
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event == null) return
         if (UpdateManager.isExpiredLockout(this)) { disconnectNow(); return }
         if (!prefs.engineEnabled()) return
+        val pm = getSystemService(POWER_SERVICE) as? PowerManager
+        val isScreenOn = pm?.isInteractive ?: true
+        if (!isScreenOn && !prefs.acceptScreenOff()) return
+        val pm = getSystemService(POWER_SERVICE) as? PowerManager
+        val isScreenOn = pm?.isInteractive ?: true
+        if (!isScreenOn && !prefs.acceptScreenOff()) return
         val candidateRoots = mutableListOf<AccessibilityNodeInfo>()
         try {
             windows?.forEach { w ->

@@ -5,133 +5,102 @@ import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.os.Build
 import android.os.Bundle
+import android.text.Editable
 import android.text.InputType
+import android.text.TextWatcher
 import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.widget.*
+import android.widget.Button
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.Switch
+import android.widget.TextView
+import android.widget.Toast
 import androidx.fragment.app.Fragment
 import com.google.android.material.slider.Slider
-import com.google.android.material.switchmaterial.SwitchMaterial
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Locale
 
 class RulesFragment : Fragment() {
+    private lateinit var prefs: RulesPrefs
+    private lateinit var btnSaveApply: Button
+    private var isBinding = false
 
-    private val prefs by lazy { RulesPrefs.create(requireContext()) }
+    private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
 
-    data class AreaRuleItem(var name: String, var enabled: Boolean)
-
-    private fun loadAreaItems(raw: String): MutableList<AreaRuleItem> {
-        val list = mutableListOf<AreaRuleItem>()
-        val trimmed = raw.trim()
-        if (trimmed.isEmpty()) return list
-        if (trimmed.startsWith("[")) {
-            try {
-                val arr = JSONArray(trimmed)
-                for (i in 0 until arr.length()) {
-                    val obj = arr.getJSONObject(i)
-                    val n = obj.optString("name", "").trim()
-                    if (n.isNotEmpty()) list.add(AreaRuleItem(n, obj.optBoolean("enabled", true)))
-                }
-                return list
-            } catch (_: Throwable) { }
+    private fun markDirty() {
+        if (!isBinding && ::btnSaveApply.isInitialized) {
+            btnSaveApply.visibility = View.VISIBLE
         }
-        trimmed.split(",", "\n", ";").map { it.trim() }.filter { it.isNotEmpty() }.forEach {
-            list.add(AreaRuleItem(it, true))
-        }
-        return list
-    }
-
-    private fun serializeAreaItems(items: List<AreaRuleItem>): String {
-        val arr = JSONArray()
-        for (item in items) {
-            if (item.name.trim().isNotEmpty()) {
-                arr.put(JSONObject().apply {
-                    put("name", item.name.trim())
-                    put("enabled", item.enabled)
-                })
-            }
-        }
-        return arr.toString()
     }
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
         val ctx = requireContext()
+        prefs = RulesPrefs(ctx)
+        isBinding = true
+
+        val topMarginPx = (resources.displayMetrics.heightPixels * 0.10f).toInt()
+
         val scroll = ScrollView(ctx).apply {
-            setBackgroundColor(Color.parseColor("#080D17"))
+            setBackgroundColor(Color.parseColor("#0B0F17"))
             isFillViewport = true
         }
+
         val root = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(32, 32, 32, 64)
+            setPadding(dp(14), topMarginPx, dp(14), dp(36))
         }
         scroll.addView(root)
 
-        fun styleCard(card: LinearLayout, active: Boolean) {
-            card.background = GradientDrawable().apply {
-                setColor(Color.parseColor(if (active) "#16263B" else "#0D131F"))
-                cornerRadius = 26f
-                setStroke(2, Color.parseColor(if (active) "#38BDF8" else "#1E293B"))
-            }
-        }
-
-        fun sectionCard(title: String, initiallyActive: Boolean = true): LinearLayout {
+        fun makeCard(title: String): LinearLayout {
             val card = LinearLayout(ctx).apply {
                 orientation = LinearLayout.VERTICAL
-                setPadding(28, 24, 28, 24)
+                setPadding(dp(14), dp(14), dp(14), dp(14))
+                background = GradientDrawable().apply {
+                    setColor(Color.parseColor("#131A26"))
+                    cornerRadius = dp(14).toFloat()
+                    setStroke(dp(1), Color.parseColor("#233044"))
+                }
                 layoutParams = LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT
-                ).apply { bottomMargin = 24 }
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { bottomMargin = dp(14) }
             }
-            styleCard(card, initiallyActive)
-            val header = TextView(ctx).apply {
+            val tv = TextView(ctx).apply {
                 text = title
-                setTextColor(Color.parseColor(if (initiallyActive) "#38BDF8" else "#64748B"))
-                textSize = 15f
+                setTextColor(Color.parseColor("#38BDF8"))
+                textSize = 16f
                 setTypeface(null, Typeface.BOLD)
-                setPadding(0, 0, 0, 14)
+                setPadding(0, 0, 0, dp(10))
             }
-            card.addView(header)
+            card.addView(tv)
             root.addView(card)
             return card
         }
 
-        fun addToggle(parent: LinearLayout, label: String, initial: Boolean, onChange: (Boolean) -> Unit): SwitchMaterial {
+        fun addSwitchRow(parent: LinearLayout, label: String, checked: Boolean, onToggle: ((Boolean) -> Unit)? = null): Switch {
             val row = LinearLayout(ctx).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                setPadding(20, 12, 20, 12)
-                background = GradientDrawable().apply {
-                    setColor(Color.parseColor(if (initial) "#132A42" else "#0B101B"))
-                    cornerRadius = 18f
-                    setStroke(2, Color.parseColor(if (initial) "#0EA5E9" else "#1E293B"))
-                }
-                layoutParams = LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT
-                ).apply { bottomMargin = 10 }
+                setPadding(dp(4), dp(8), dp(4), dp(8))
             }
             val tv = TextView(ctx).apply {
                 text = label
-                setTextColor(Color.parseColor(if (initial) "#F8FAFC" else "#64748B"))
-                textSize = 13.5f
-                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                setTextColor(Color.parseColor("#E6EDF3"))
+                textSize = 14f
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
             }
-            val sw = SwitchMaterial(ctx).apply {
-                isChecked = initial
-                setOnCheckedChangeListener { _, checked ->
-                    row.background = GradientDrawable().apply {
-                        setColor(Color.parseColor(if (checked) "#132A42" else "#0B101B"))
-                        cornerRadius = 18f
-                        setStroke(2, Color.parseColor(if (checked) "#0EA5E9" else "#1E293B"))
-                    }
-                    tv.setTextColor(Color.parseColor(if (checked) "#F8FAFC" else "#64748B"))
-                    onChange(checked)
+            val sw = Switch(ctx).apply {
+                isChecked = checked
+                setOnCheckedChangeListener { _, isChecked ->
+                    markDirty()
+                    onToggle?.invoke(isChecked)
                 }
             }
             row.addView(tv)
@@ -140,276 +109,14 @@ class RulesFragment : Fragment() {
             return sw
         }
 
-        fun addSliderWithInput(
-            parent: LinearLayout,
-            title: String,
-            unit: String,
-            minVal: Float,
-            maxVal: Float,
-            step: Float,
-            initial: Float
-        ): Slider {
-            val headerRow = LinearLayout(ctx).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                setPadding(0, 10, 0, 4)
-            }
-            val tv = TextView(ctx).apply {
-                text = title
-                setTextColor(Color.parseColor("#E2E8F0"))
-                textSize = 13.5f
-                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-            }
+        fun addSliderRow(parent: LinearLayout, title: String, unit: String, minV: Float, maxV: Float, step: Float, initV: Float): Slider {
             fun fmtVal(v: Float): String = if (step >= 1f) String.format(Locale.US, "%.0f", v) else String.format(Locale.US, "%.1f", v)
-            val valuePill = TextView(ctx).apply {
-                text = "${String.format(Locale.US, "%.1f", initial)} $unit"
-                setTextColor(Color.parseColor("#38BDF8"))
-                textSize = 13.5f
-                setTypeface(null, Typeface.BOLD)
-                setPadding(22, 10, 22, 10)
-                background = GradientDrawable().apply {
-                    setColor(Color.parseColor("#0B1324"))
-                    cornerRadius = 16f
-                    setStroke(2, Color.parseColor("#38BDF8"))
-                }
-            }
-            headerRow.addView(tv)
-            headerRow.addView(valuePill)
+            val safeInit = initV.coerceIn(minV, maxV)
 
-            val slider = Slider(ctx).apply {
-                valueFrom = minVal
-                valueTo = maxVal
-                stepSize = step
-                value = initial.coerceIn(minVal, maxVal)
-                addOnChangeListener { _, value, _ ->
-                    valuePill.text = "${fmtVal(value)} $unit"
-                }
-            }
-
-            valuePill.setOnClickListener {
-                val input = EditText(ctx).apply {
-                    inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
-                    setText(fmtVal(slider.value))
-                    setSelection(text.length)
-                }
-                AlertDialog.Builder(ctx)
-                    .setTitle("$title ($unit)")
-                    .setView(input)
-                    .setPositiveButton("OK") { _, _ ->
-                        val typed = input.text.toString().trim().toFloatOrNull()
-                        if (typed != null) {
-                            val clamped = typed.coerceIn(minVal, maxVal)
-                            val snapped = if (step > 0f) {
-                                val steps = Math.round((clamped - minVal) / step)
-                                (minVal + steps * step).coerceIn(minVal, maxVal)
-                            } else clamped
-                            slider.value = snapped
-                            valuePill.text = "${fmtVal(snapped)} $unit"
-                        }
-                    }
-                    .setNegativeButton("Cancel", null)
-                    .show()
-            }
-
-            parent.addView(headerRow)
-            parent.addView(slider)
-            return slider
-        }
-
-        // Collapsible Area Section with independent ON/OFF switch + View More / Hide arrow
-        fun addCollapsibleAreaSection(
-            parent: LinearLayout,
-            title: String,
-            hintText: String,
-            initiallyEnabled: Boolean,
-            initialRaw: String
-        ): Pair<SwitchMaterial, MutableList<AreaRuleItem>> {
-            val items = loadAreaItems(initialRaw)
-            var isExpanded = false
-
-            val box = LinearLayout(ctx).apply {
-                orientation = LinearLayout.VERTICAL
-                setPadding(22, 18, 22, 18)
-                background = GradientDrawable().apply {
-                    setColor(Color.parseColor(if (initiallyEnabled) "#112236" else "#0A0F1A"))
-                    cornerRadius = 22f
-                    setStroke(2, Color.parseColor(if (initiallyEnabled) "#0EA5E9" else "#1E293B"))
-                }
-                layoutParams = LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT
-                ).apply { topMargin = 8; bottomMargin = 14 }
-            }
-
-            val topHeader = LinearLayout(ctx).apply {
+            val header = LinearLayout(ctx).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                setPadding(0, 0, 0, 10)
-            }
-            val lbl = TextView(ctx).apply {
-                text = title
-                setTextColor(Color.parseColor(if (initiallyEnabled) "#38BDF8" else "#64748B"))
-                textSize = 14f
-                setTypeface(null, Typeface.BOLD)
-                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-            }
-            val swSection = SwitchMaterial(ctx).apply {
-                isChecked = initiallyEnabled
-            }
-            topHeader.addView(lbl)
-            topHeader.addView(swSection)
-            box.addView(topHeader)
-
-            val inputRow = LinearLayout(ctx).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-            }
-            val et = EditText(ctx).apply {
-                hint = hintText
-                setTextColor(Color.WHITE)
-                setHintTextColor(Color.parseColor("#64748B"))
-                textSize = 13f
-                isSingleLine = true
-                setPadding(20, 14, 20, 14)
-                background = GradientDrawable().apply {
-                    setColor(Color.parseColor("#0D1526"))
-                    cornerRadius = 14f
-                    setStroke(2, Color.parseColor("#475569"))
-                }
-                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = 12 }
-            }
-            val btnAdd = Button(ctx).apply {
-                text = "+ ADD"
-                setTextColor(Color.WHITE)
-                textSize = 12.5f
-                setTypeface(null, Typeface.BOLD)
-                background = GradientDrawable().apply {
-                    setColor(Color.parseColor("#0284C7"))
-                    cornerRadius = 14f
-                }
-            }
-            inputRow.addView(et)
-            inputRow.addView(btnAdd)
-            box.addView(inputRow)
-
-            // Corner/Header Expand-Collapse Arrow Bar ("View More ▼" / "Hide ▲")
-            val toggleArrowBar = TextView(ctx).apply {
-                setTextColor(Color.parseColor("#93C5FD"))
-                textSize = 12.5f
-                setTypeface(null, Typeface.BOLD)
-                gravity = Gravity.END
-                setPadding(8, 12, 8, 4)
-            }
-            box.addView(toggleArrowBar)
-
-            val listContainer = LinearLayout(ctx).apply {
-                orientation = LinearLayout.VERTICAL
-                visibility = View.GONE
-            }
-            box.addView(listContainer)
-
-            fun updateArrowLabel() {
-                val activeCount = items.count { it.enabled }
-                val arrow = if (isExpanded) "▲ Hide" else "▼ View More"
-                toggleArrowBar.text = "Areas: $activeCount/${items.size} ON   $arrow"
-                listContainer.visibility = if (isExpanded && items.isNotEmpty()) View.VISIBLE else View.GONE
-            }
-
-            fun renderList() {
-                listContainer.removeAllViews()
-                for (i in items.indices) {
-                    val item = items[i]
-                    val itemRow = LinearLayout(ctx).apply {
-                        orientation = LinearLayout.HORIZONTAL
-                        gravity = Gravity.CENTER_VERTICAL
-                        setPadding(16, 8, 12, 8)
-                        background = GradientDrawable().apply {
-                            setColor(Color.parseColor(if (item.enabled) "#142D46" else "#090E18"))
-                            cornerRadius = 14f
-                            setStroke(1, Color.parseColor(if (item.enabled) "#38BDF8" else "#1E293B"))
-                        }
-                        layoutParams = LinearLayout.LayoutParams(
-                            ViewGroup.LayoutParams.MATCH_PARENT,
-                            ViewGroup.LayoutParams.WRAP_CONTENT
-                        ).apply { topMargin = 8 }
-                    }
-                    val nameTv = TextView(ctx).apply {
-                        text = item.name
-                        setTextColor(Color.parseColor(if (item.enabled) "#F8FAFC" else "#64748B"))
-                        textSize = 13f
-                        layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-                    }
-                    val swItem = SwitchMaterial(ctx).apply {
-                        isChecked = item.enabled
-                        setOnCheckedChangeListener { _, checked ->
-                            item.enabled = checked
-                            renderList()
-                        }
-                    }
-                    val delBtn = TextView(ctx).apply {
-                        text = " ✕ "
-                        setTextColor(Color.parseColor("#F87171"))
-                        textSize = 15f
-                        setTypeface(null, Typeface.BOLD)
-                        setPadding(16, 8, 12, 8)
-                        setOnClickListener {
-                            items.removeAt(i)
-                            renderList()
-                        }
-                    }
-                    itemRow.addView(nameTv)
-                    itemRow.addView(swItem)
-                    itemRow.addView(delBtn)
-                    listContainer.addView(itemRow)
-                }
-                updateArrowLabel()
-            }
-
-            toggleArrowBar.setOnClickListener {
-                isExpanded = !isExpanded
-                updateArrowLabel()
-            }
-
-            swSection.setOnCheckedChangeListener { _, checked ->
-                box.background = GradientDrawable().apply {
-                    setColor(Color.parseColor(if (checked) "#112236" else "#0A0F1A"))
-                    cornerRadius = 22f
-                    setStroke(2, Color.parseColor(if (checked) "#0EA5E9" else "#1E293B"))
-                }
-                lbl.setTextColor(Color.parseColor(if (checked) "#38BDF8" else "#64748B"))
-            }
-
-            btnAdd.setOnClickListener {
-                val rawText = et.text.toString().trim()
-                if (rawText.isNotEmpty()) {
-                    rawText.split(",").map { it.trim() }.filter { it.isNotEmpty() }.forEach { part ->
-                        if (items.none { it.name.equals(part, ignoreCase = true) }) {
-                            items.add(AreaRuleItem(part, true))
-                        }
-                    }
-                    et.setText("")
-                    isExpanded = true
-                    renderList()
-                }
-            }
-
-            renderList()
-            parent.addView(box)
-            return Pair(swSection, items)
-        }
-
-        // 1. Booking Type Filter
-        val cardTypes = sectionCard("1. Booking Type Filter", true)
-        val swBoostService = addToggle(cardTypes, "Boost Service (ON: 10-20ms Fast | OFF: 50-300ms Human)", prefs.allowPostServer()) {}
-        val swUnlabeled = addToggle(cardTypes, "Unlabeled Booking (बिना अमाउंट वाली राइड)", prefs.allowUnlabeled()) {}
-        val swExtraTrip = addToggle(cardTypes, "Multi-Stop Ride (1, 2, 3 स्टॉप वाली राइड)", prefs.allowExtraTrip()) {}
-        val swExtraTip = addToggle(cardTypes, "Extra Tip / Surcharge Ride ON/OFF", prefs.allowExtraTip()) {}
-
-        fun makeTipInputRow(parent: LinearLayout, title: String, initVal: Float): EditText {
-            val row = LinearLayout(ctx).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = android.view.Gravity.CENTER_VERTICAL
-                setPadding((4 * resources.displayMetrics.density).toInt(), (8 * resources.displayMetrics.density).toInt(), (4 * resources.displayMetrics.density).toInt(), (8 * resources.displayMetrics.density).toInt())
+                setPadding(dp(4), dp(8), dp(4), dp(2))
             }
             val lbl = TextView(ctx).apply {
                 text = title
@@ -417,164 +124,427 @@ class RulesFragment : Fragment() {
                 textSize = 14f
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
             }
-            val et = EditText(ctx).apply {
-                inputType = android.text.InputType.TYPE_CLASS_NUMBER
-                setText(if (initVal > 0f) String.format(Locale.US, "%.0f", initVal) else "")
-                hint = "0"
-                setHintTextColor(Color.parseColor("#6E7681"))
+            val pill = TextView(ctx).apply {
+                text = "${fmtVal(safeInit)} $unit"
                 setTextColor(Color.parseColor("#38BDF8"))
-                gravity = android.view.Gravity.CENTER
-                textSize = 15f
-                setPadding((12 * resources.displayMetrics.density).toInt(), (8 * resources.displayMetrics.density).toInt(), (12 * resources.displayMetrics.density).toInt(), (8 * resources.displayMetrics.density).toInt())
-                setBackgroundColor(Color.parseColor("#161B22"))
-                layoutParams = LinearLayout.LayoutParams((96 * resources.displayMetrics.density).toInt(), LinearLayout.LayoutParams.WRAP_CONTENT)
+                textSize = 14f
+                setTypeface(null, Typeface.BOLD)
+                setPadding(dp(12), dp(5), dp(12), dp(5))
+                background = GradientDrawable().apply {
+                    setColor(Color.parseColor("#0D2238"))
+                    cornerRadius = dp(8).toFloat()
+                    setStroke(dp(1), Color.parseColor("#38BDF8"))
+                }
             }
-            row.addView(lbl)
-            row.addView(et)
-            parent.addView(row)
-            return et
+            header.addView(lbl)
+            header.addView(pill)
+            parent.addView(header)
+
+            val slider = Slider(ctx).apply {
+                valueFrom = minV
+                valueTo = maxV
+                stepSize = step
+                value = (Math.round((safeInit - minV) / step) * step + minV).coerceIn(minV, maxV)
+                addOnChangeListener { _, v, fromUser ->
+                    pill.text = "${fmtVal(v)} $unit"
+                    if (fromUser) markDirty()
+                }
+            }
+            parent.addView(slider)
+
+            pill.setOnClickListener {
+                val input = EditText(ctx).apply {
+                    inputType = if (step >= 1f) InputType.TYPE_CLASS_NUMBER else (InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL)
+                    setText(fmtVal(slider.value))
+                    setSelection(text.length)
+                }
+                AlertDialog.Builder(ctx)
+                    .setTitle("$title (${fmtVal(minV)} - ${fmtVal(maxV)} $unit)")
+                    .setView(input)
+                    .setPositiveButton("OK") { _, _ ->
+                        val raw = input.text.toString().trim().toFloatOrNull() ?: return@setPositiveButton
+                        val clamped = raw.coerceIn(minV, maxV)
+                        val snapped = (Math.round((clamped - minV) / step) * step + minV).coerceIn(minV, maxV)
+                        slider.value = snapped
+                        pill.text = "${fmtVal(snapped)} $unit"
+                        markDirty()
+                    }
+                    .setNegativeButton("Cancel", null)
+                    .show()
+            }
+            return slider
         }
+
+        // =========================================================
+        // 1. Booking Type Filter
+        // =========================================================
+        val card1 = makeCard("1. Booking Type Filter")
+        val swBoost = addSwitchRow(card1, "Boost Service (ON: 10-20ms | OFF: 50-300ms Human)", prefs.allowPostServer())
+        val swUnlabeled = addSwitchRow(card1, "Unlabeled Booking (बिना अमाउंट वाली राइड)", prefs.allowUnlabeled())
+        val swMultiStop = addSwitchRow(card1, "Multi-Stop Ride (1, 2, 3 स्टॉप वाली राइड)", prefs.allowExtraTrip())
 
         val tipBox = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
             visibility = if (prefs.allowExtraTip()) View.VISIBLE else View.GONE
         }
-        val etMinTip = makeTipInputRow(tipBox, "Minimum Extra Tip (₹ 0 - 500)", prefs.minExtraTip())
-        cardTypes.addView(tipBox)
-        swExtraTip.setOnCheckedChangeListener { _, checked ->
-            tipBox.visibility = if (checked) View.VISIBLE else View.GONE
+        val swExtraTip = addSwitchRow(card1, "Extra Tip / Surcharge Ride ON/OFF", prefs.allowExtraTip()) { on ->
+            tipBox.visibility = if (on) View.VISIBLE else View.GONE
         }
 
-        // 2. Travel & Pickup Distance
-        val cardDist = sectionCard("2. Travel & Pickup Distance", true)
-        val slMinTrip = addSliderWithInput(cardDist, "Minimum Travel Distance", "km", 0f, 100f, 0.1f, prefs.minTripKm())
-        val slMaxTrip = addSliderWithInput(cardDist, "Maximum Travel Distance", "km", 0f, 100f, 0.1f, prefs.maxTripKm())
-        val swPickupActive = addToggle(cardDist, "Trip Pickup Distance Active", prefs.pickupActive()) {}
-        val slMaxPickup = addSliderWithInput(cardDist, "Max Pickup Distance", "km", 0.1f, 20f, 0.1f, prefs.maxPickupKm())
-        slMaxPickup.isEnabled = prefs.pickupActive()
-        swPickupActive.setOnCheckedChangeListener { _, checked -> slMaxPickup.isEnabled = checked }
+        val tipRow = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(4), dp(6), dp(4), dp(6))
+        }
+        val tipLbl = TextView(ctx).apply {
+            text = "Minimum Extra Tip (₹ 0 - 500)"
+            setTextColor(Color.parseColor("#CBD5E1"))
+            textSize = 13f
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        val etMinTip = EditText(ctx).apply {
+            inputType = InputType.TYPE_CLASS_NUMBER
+            setText(if (prefs.minExtraTip() > 0f) String.format(Locale.US, "%.0f", prefs.minExtraTip()) else "0")
+            setTextColor(Color.parseColor("#38BDF8"))
+            gravity = Gravity.CENTER
+            textSize = 15f
+            setPadding(dp(10), dp(6), dp(10), dp(6))
+            background = GradientDrawable().apply {
+                setColor(Color.parseColor("#0D2238"))
+                cornerRadius = dp(8).toFloat()
+                setStroke(dp(1), Color.parseColor("#38BDF8"))
+            }
+            layoutParams = LinearLayout.LayoutParams(dp(92), LinearLayout.LayoutParams.WRAP_CONTENT)
+            addTextChangedListener(object : TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { markDirty() }
+                override fun afterTextChanged(s: Editable?) {}
+            })
+        }
+        tipRow.addView(tipLbl)
+        tipRow.addView(etMinTip)
+        tipBox.addView(tipRow)
+        card1.addView(tipBox)
 
-        // 3. Earning & Per-Km Rate (Fixed Minimum Km Match Base removed)
-        val cardEarn = sectionCard("3. Earning & Per-Km Rate", prefs.earningFilterEnabled())
-        val swEarning = addToggle(cardEarn, "Earning Filter ON/OFF", prefs.earningFilterEnabled()) {}
+        // =========================================================
+        // 2. Travel & Pickup Distance
+        // =========================================================
+        val card2 = makeCard("2. Travel & Pickup Distance")
+        val slMinTrip = addSliderRow(card2, "Minimum Travel Distance (0 - 10 km)", "km", 0.0f, 10.0f, 0.1f, prefs.minTripKm())
+        val slMaxTrip = addSliderRow(card2, "Maximum Travel Distance (0 - 200 km)", "km", 0.0f, 200.0f, 0.1f, prefs.maxTripKm())
+
+        val pickupBox = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = if (prefs.pickupActive()) View.VISIBLE else View.GONE
+        }
+        val swPickupActive = addSwitchRow(card2, "Trip Pickup Distance Active", prefs.pickupActive()) { on ->
+            pickupBox.visibility = if (on) View.VISIBLE else View.GONE
+        }
+        val basePickupNote = TextView(ctx).apply {
+            text = "Base Pickup Distance: 0.0 km (Fixed)"
+            setTextColor(Color.parseColor("#94A3B8"))
+            textSize = 12f
+            setPadding(dp(4), dp(4), dp(4), dp(2))
+        }
+        pickupBox.addView(basePickupNote)
+        val slMaxPickup = addSliderRow(pickupBox, "Maximum Pickup Distance (0.1 - 10 km)", "km", 0.1f, 10.0f, 0.1f, prefs.maxPickupKm())
+        card2.addView(pickupBox)
+
+        // =========================================================
+        // 3. Earning & Per-Km Rate
+        // =========================================================
+        val card3 = makeCard("3. Earning & Per-Km Rate")
         val earningBox = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
             visibility = if (prefs.earningFilterEnabled()) View.VISIBLE else View.GONE
         }
-        val slMinFare = addSliderWithInput(earningBox, "Minimum Fare", "₹", 50f, 1000f, 1f, prefs.minFare().coerceIn(50f, 1000f))
-        val slMaxFare = addSliderWithInput(earningBox, "Maximum Fare", "₹", 50f, 1000f, 1f, prefs.maxFare().coerceIn(50f, 1000f))
-        cardEarn.addView(earningBox)
-        swEarning.setOnCheckedChangeListener { _, checked ->
-            earningBox.visibility = if (checked) View.VISIBLE else View.GONE
-            styleCard(cardEarn, checked)
+        val swEarning = addSwitchRow(card3, "Earning Filter ON/OFF", prefs.earningFilterEnabled()) { on ->
+            earningBox.visibility = if (on) View.VISIBLE else View.GONE
         }
-        val slMinRate = addSliderWithInput(cardEarn, "Minimum Per Km Rate", "₹/km", 0f, 50f, 0.5f, prefs.minPerKmRate())
+        val slMinFare = addSliderRow(earningBox, "Minimum Fare (₹50 - ₹500)", "₹", 50f, 500f, 1f, prefs.minFare())
+        val slMaxFare = addSliderRow(earningBox, "Maximum Fare (₹50 - ₹2000)", "₹", 50f, 2000f, 1f, prefs.maxFare())
 
-        // 4. Area & Go-To Control (Each has its own ON/OFF switch + View More/Hide arrow)
-        val cardAreas = sectionCard("4. Area & Go-To Control", true)
-        val (swGoTo, dropItems) = addCollapsibleAreaSection(
-            cardAreas,
-            "Go-To Mode — कहाँ जाना है (Allowed Drop)",
-            "e.g. Sector 62, Noida",
+        val perKmBox = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = if (prefs.perKmEnabled()) View.VISIBLE else View.GONE
+        }
+        val swPerKm = addSwitchRow(earningBox, "Per-Km Rate Check ON/OFF", prefs.perKmEnabled()) { on ->
+            perKmBox.visibility = if (on) View.VISIBLE else View.GONE
+        }
+        val slPerKm = addSliderRow(perKmBox, "Minimum Per Km Rate (₹8 - ₹50/km)", "₹/km", 8f, 50f, 0.5f, prefs.minPerKmRate())
+        earningBox.addView(perKmBox)
+        card3.addView(earningBox)
+
+        // =========================================================
+        // 4. Area & Go-To Control (with View More / Hide)
+        // =========================================================
+        val card4 = makeCard("4. Area & Go-To Control")
+
+        fun buildAreaSection(
+            parent: LinearLayout,
+            switchTitle: String,
+            hintText: String,
+            initEnabled: Boolean,
+            initJson: String
+        ): Pair<Switch, () -> String> {
+            val items = mutableListOf<Pair<String, Boolean>>()
+            val trimmed = initJson.trim()
+            if (trimmed.startsWith("[")) {
+                try {
+                    val arr = JSONArray(trimmed)
+                    for (i in 0 until arr.length()) {
+                        val o = arr.getJSONObject(i)
+                        val n = o.optString("name", "").trim()
+                        if (n.isNotEmpty()) items.add(Pair(n, o.optBoolean("enabled", true)))
+                    }
+                } catch (_: Throwable) {}
+            } else if (trimmed.isNotEmpty()) {
+                trimmed.split(",", "\n", ";").map { it.trim() }.filter { it.isNotEmpty() }.forEach {
+                    items.add(Pair(it, true))
+                }
+            }
+
+            var expanded = false
+            val sectionBox = LinearLayout(ctx).apply {
+                orientation = LinearLayout.VERTICAL
+                visibility = if (initEnabled) View.VISIBLE else View.GONE
+                setPadding(dp(4), dp(4), dp(4), dp(8))
+            }
+            val sw = addSwitchRow(parent, switchTitle, initEnabled) { on ->
+                sectionBox.visibility = if (on) View.VISIBLE else View.GONE
+            }
+
+            val inputRow = LinearLayout(ctx).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            val etArea = EditText(ctx).apply {
+                hint = hintText
+                setHintTextColor(Color.parseColor("#64748B"))
+                setTextColor(Color.WHITE)
+                textSize = 13f
+                setPadding(dp(10), dp(8), dp(10), dp(8))
+                background = GradientDrawable().apply {
+                    setColor(Color.parseColor("#0F172A"))
+                    cornerRadius = dp(8).toFloat()
+                    setStroke(dp(1), Color.parseColor("#334155"))
+                }
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = dp(8) }
+            }
+            val btnAdd = Button(ctx).apply {
+                text = "+ Add"
+                setTextColor(Color.WHITE)
+                setBackgroundColor(Color.parseColor("#0284C7"))
+            }
+            inputRow.addView(etArea)
+            inputRow.addView(btnAdd)
+            sectionBox.addView(inputRow)
+
+            val listContainer = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+            val btnToggleMore = TextView(ctx).apply {
+                setTextColor(Color.parseColor("#38BDF8"))
+                textSize = 13f
+                setTypeface(null, Typeface.BOLD)
+                setPadding(dp(4), dp(6), dp(4), dp(4))
+            }
+
+            fun renderList() {
+                listContainer.removeAllViews()
+                val showCount = if (expanded) items.size else minOf(2, items.size)
+                for (idx in 0 until showCount) {
+                    val (name, active) = items[idx]
+                    val row = LinearLayout(ctx).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        gravity = Gravity.CENTER_VERTICAL
+                        setPadding(dp(8), dp(6), dp(8), dp(6))
+                        background = GradientDrawable().apply {
+                            setColor(Color.parseColor("#1E293B"))
+                            cornerRadius = dp(8).toFloat()
+                        }
+                        layoutParams = LinearLayout.LayoutParams(
+                            LinearLayout.LayoutParams.MATCH_PARENT,
+                            LinearLayout.LayoutParams.WRAP_CONTENT
+                        ).apply { topMargin = dp(6) }
+                    }
+                    val tvName = TextView(ctx).apply {
+                        text = name
+                        setTextColor(if (active) Color.parseColor("#E2E8F0") else Color.parseColor("#64748B"))
+                        textSize = 13f
+                        layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                    }
+                    val itemSw = Switch(ctx).apply {
+                        isChecked = active
+                        setOnCheckedChangeListener { _, isChecked ->
+                            items[idx] = Pair(name, isChecked)
+                            markDirty()
+                        }
+                    }
+                    val btnDel = TextView(ctx).apply {
+                        text = " ✕ "
+                        setTextColor(Color.parseColor("#F87171"))
+                        textSize = 15f
+                        setPadding(dp(8), 0, dp(4), 0)
+                        setOnClickListener {
+                            items.removeAt(idx)
+                            markDirty()
+                            renderList()
+                        }
+                    }
+                    row.addView(tvName)
+                    row.addView(itemSw)
+                    row.addView(btnDel)
+                    listContainer.addView(row)
+                }
+
+                if (items.size > 2) {
+                    btnToggleMore.visibility = View.VISIBLE
+                    btnToggleMore.text = if (expanded) "▲ Hide (${items.size - 2} hidden)" else "▼ View More (${items.size - 2} more)"
+                } else {
+                    btnToggleMore.visibility = View.GONE
+                }
+            }
+
+            btnToggleMore.setOnClickListener {
+                expanded = !expanded
+                renderList()
+            }
+
+            btnAdd.setOnClickListener {
+                val txt = etArea.text.toString().trim()
+                if (txt.isNotEmpty()) {
+                    items.add(0, Pair(txt, true))
+                    etArea.setText("")
+                    markDirty()
+                    renderList()
+                }
+            }
+
+            sectionBox.addView(listContainer)
+            sectionBox.addView(btnToggleMore)
+            parent.addView(sectionBox)
+            renderList()
+
+            val serializer: () -> String = {
+                val arr = JSONArray()
+                for ((n, act) in items) {
+                    arr.put(JSONObject().apply { put("name", n); put("enabled", act) })
+                }
+                arr.toString()
+            }
+            return Pair(sw, serializer)
+        }
+
+        val (swGoTo, getGoToJson) = buildAreaSection(
+            card4,
+            "Go-To Mode (कहाँ जाना है - Strictly Only Here)",
+            "Enter Go-To Drop Area (e.g. Sector 18)",
             prefs.goToEnabled(),
             prefs.allowedDropAreas()
         )
-        val (swBlockedDrop, blockedItems) = addCollapsibleAreaSection(
-            cardAreas,
-            "कहाँ नहीं जाना है (Blocked Drop Areas)",
-            "e.g. Ghaziabad, Old Delhi",
+        val (swBlockedDrop, getBlockedDropJson) = buildAreaSection(
+            card4,
+            "Blocked Drop Areas (कहाँ नहीं जाना है)",
+            "Enter Blocked Drop / Short Label",
             prefs.blockedAreasEnabled(),
             prefs.blockedAreas()
         )
-        val (swBlockedPickup, blockedPickupItems) = addCollapsibleAreaSection(
-            cardAreas,
-            "कहाँ से पिकअप नहीं करना है (Blocked Pickup)",
-            "e.g. Anand Vihar, Kaushambi",
+        val (swBlockedPickup, getBlockedPickupJson) = buildAreaSection(
+            card4,
+            "Blocked Pickup Areas (जहाँ से पिकअप नहीं करना है)",
+            "Enter Blocked Pickup Location",
             prefs.blockedPickupEnabled(),
             prefs.allowedPickupAreas()
         )
 
-        // 5. Floating Bubble, Voice & Screen
-        val cardControls = sectionCard("5. Floating Bubble, Voice & Screen", true)
-        val swBubble = addToggle(cardControls, "Floating Button ON/OFF", prefs.floatingBubbleEnabled()) { enabled ->
-            prefs.setFloatingBubbleEnabled(enabled)
-            val intent = Intent(ctx, OverlayService::class.java)
-            if (enabled) ctx.startForegroundService(intent) else ctx.stopService(intent)
-        }
-        val swSpeak = addToggle(cardControls, "Speak on Ride Accept (बोल के बताओ)", prefs.speakOnAccept()) {}
-        val swScreenOff = addToggle(cardControls, "Accept Ride While Screen Off/On", prefs.acceptWhileScreenOff()) {}
+        // =========================================================
+        // 5. Floating, Voice & Screen Controls
+        // =========================================================
+        val card5 = makeCard("5. Floating, Voice & Screen Controls")
+        val swFloating = addSwitchRow(card5, "Floating Button ON/OFF", prefs.floatingEnabled())
+        val swSpeak = addSwitchRow(card5, "Speak on Ride Accept (राइड एक्सेप्ट होने पर बोलें)", prefs.speakOnAccept())
+        val swScreenOff = addSwitchRow(card5, "Accept When Screen OFF (स्क्रीन ऑफ होने पर भी उठाएं)", prefs.acceptScreenOff())
 
-        // 6. Bottom Action Buttons
-        val btnRow = LinearLayout(ctx).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply { topMargin = 8 }
-        }
-
-        val btnReset = Button(ctx).apply {
+        // =========================================================
+        // Bottom Buttons: Restore Default + Conditional Save & Apply
+        // =========================================================
+        val btnRestore = Button(ctx).apply {
             text = "Restore Default"
-            setTextColor(Color.WHITE)
-            background = GradientDrawable().apply {
-                setColor(Color.parseColor("#334155"))
-                cornerRadius = 22f
-            }
-            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = 14 }
-            setOnClickListener {
-                prefs.resetDefaults()
-                Toast.makeText(ctx, "Default rules restored!", Toast.LENGTH_SHORT).show()
-                parentFragmentManager.beginTransaction().detach(this@RulesFragment).attach(this@RulesFragment).commit()
-            }
+            setTextColor(Color.parseColor("#E2E8F0"))
+            setBackgroundColor(Color.parseColor("#1E293B"))
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(8); bottomMargin = dp(10) }
         }
 
-        val btnSave = Button(ctx).apply {
-            text = "Save Rules"
+        btnSaveApply = Button(ctx).apply {
+            text = "Save & Apply Rules"
             setTextColor(Color.WHITE)
-            setTypeface(null, Typeface.BOLD)
-            background = GradientDrawable().apply {
-                setColor(Color.parseColor("#00C853"))
-                cornerRadius = 22f
-            }
-            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { leftMargin = 14 }
-            setOnClickListener {
-                prefs.setAllowPostServer(swBoostService.isChecked)
-                prefs.setAllowUnlabeled(swUnlabeled.isChecked)
-                prefs.setAllowExtraTrip(swExtraTrip.isChecked)
-                prefs.setAllowExtraTip(swExtraTip.isChecked)
-                val minT = (etMinTip.text.toString().trim().toFloatOrNull() ?: 0f).coerceIn(0f, 500f)
-                prefs.setMinExtraTip(minT)
-
-                prefs.setMinTripKm(slMinTrip.value)
-                prefs.setMaxTripKm(slMaxTrip.value)
-                prefs.setPickupActive(swPickupActive.isChecked)
-                prefs.setMaxPickupKm(slMaxPickup.value)
-
-                prefs.setEarningFilterEnabled(swEarning.isChecked)
-                prefs.setMinFare(slMinFare.value)
-                prefs.setMaxFare(slMaxFare.value)
-                prefs.setMinPerKmRate(slMinRate.value)
-
-                prefs.setGoToEnabled(swGoTo.isChecked)
-                prefs.setAllowedDropAreas(serializeAreaItems(dropItems))
-                prefs.setBlockedAreasEnabled(swBlockedDrop.isChecked)
-                prefs.setBlockedAreas(serializeAreaItems(blockedItems))
-                prefs.setBlockedPickupEnabled(swBlockedPickup.isChecked)
-                prefs.setAllowedPickupAreas(serializeAreaItems(blockedPickupItems))
-
-                prefs.setFloatingBubbleEnabled(swBubble.isChecked)
-                prefs.setSpeakOnAccept(swSpeak.isChecked)
-                prefs.setAcceptWhileScreenOff(swScreenOff.isChecked)
-
-                Toast.makeText(ctx, "✅ Rules Saved Successfully!", Toast.LENGTH_SHORT).show()
-            }
+            setBackgroundColor(Color.parseColor("#16A34A"))
+            visibility = View.GONE
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
         }
 
-        btnRow.addView(btnReset)
-        btnRow.addView(btnSave)
-        root.addView(btnRow)
+        btnRestore.setOnClickListener {
+            prefs.restoreDefaults()
+            Toast.makeText(ctx, "Default rules restored", Toast.LENGTH_SHORT).show()
+            parentFragmentManager.beginTransaction().detach(this).attach(this).commitAllowingStateLoss()
+        }
 
+        btnSaveApply.setOnClickListener {
+            val minT = (etMinTip.text.toString().trim().toFloatOrNull() ?: 0f).coerceIn(0f, 500f)
+            val minTrip = slMinTrip.value
+            val maxTrip = if (slMaxTrip.value >= minTrip) slMaxTrip.value else minTrip
+            val minF = slMinFare.value
+            val maxF = if (slMaxFare.value >= minF) slMaxFare.value else minF
+
+            prefs.setAllowPostServer(swBoost.isChecked)
+            prefs.setAllowUnlabeled(swUnlabeled.isChecked)
+            prefs.setAllowExtraTrip(swMultiStop.isChecked)
+            prefs.setAllowExtraTip(swExtraTip.isChecked)
+            prefs.setMinExtraTip(minT)
+
+            prefs.setMinTripKm(minTrip)
+            prefs.setMaxTripKm(maxTrip)
+            prefs.setPickupActive(swPickupActive.isChecked)
+            prefs.setMaxPickupKm(slMaxPickup.value)
+
+            prefs.setEarningFilterEnabled(swEarning.isChecked)
+            prefs.setMinFare(minF)
+            prefs.setMaxFare(maxF)
+            prefs.setPerKmEnabled(swPerKm.isChecked)
+            prefs.setMinPerKmRate(slPerKm.value)
+
+            prefs.setGoToEnabled(swGoTo.isChecked)
+            prefs.setAllowedDropAreas(getGoToJson())
+            prefs.setBlockedAreasEnabled(swBlockedDrop.isChecked)
+            prefs.setBlockedAreas(getBlockedDropJson())
+            prefs.setBlockedPickupEnabled(swBlockedPickup.isChecked)
+            prefs.setAllowedPickupAreas(getBlockedPickupJson())
+
+            prefs.setFloatingEnabled(swFloating.isChecked)
+            prefs.setSpeakOnAccept(swSpeak.isChecked)
+            prefs.setAcceptScreenOff(swScreenOff.isChecked)
+
+            val ovIntent = Intent(ctx, OverlayService::class.java)
+            if (swFloating.isChecked) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) ctx.startForegroundService(ovIntent)
+                else ctx.startService(ovIntent)
+            } else {
+                ctx.stopService(ovIntent)
+            }
+
+            btnSaveApply.visibility = View.GONE
+            Toast.makeText(ctx, "✅ Rules Saved & Applied!", Toast.LENGTH_SHORT).show()
+        }
+
+        root.addView(btnRestore)
+        root.addView(btnSaveApply)
+
+        isBinding = false
         return scroll
     }
 }
