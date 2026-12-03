@@ -4,8 +4,8 @@ val verProps = Properties().apply {
     val f = rootProject.file("version.properties")
     if (f.exists()) f.inputStream().use { load(it) }
 }
-val appVersionCode = verProps.getProperty("VERSION_CODE", "10001").trim().toInt()
-val appVersionName = verProps.getProperty("VERSION_NAME", "1.00.01").trim()
+val appVersionCode: Int = verProps.getProperty("VERSION_CODE", "10001").trim().toInt()
+val appVersionName: String = verProps.getProperty("VERSION_NAME", "1.00.01").trim()
 
 plugins {
     id("com.android.application")
