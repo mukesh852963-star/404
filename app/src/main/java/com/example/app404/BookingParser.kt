@@ -11,6 +11,8 @@ data class ParsedBooking(
     val pickupKm: Double,
     val tripKm: Double,
     val dropPickup: String,
+    val pickupText: String = "",
+    val dropText: String = "",
     val acceptButtonText: String?,
     val confidence: Float
 )

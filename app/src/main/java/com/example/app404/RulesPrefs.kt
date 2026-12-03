@@ -113,4 +113,10 @@ class RulesPrefs(context: Context) {
             .putBoolean("accept_screen_off", false)
             .apply()
     }
+
+    fun acceptWhileScreenOff(): Boolean = acceptScreenOff()
+    fun setAcceptWhileScreenOff(v: Boolean) = setAcceptScreenOff(v)
+    fun monitorMode(): Boolean = sp.getBoolean("monitor_mode", false)
+    fun setMonitorMode(v: Boolean) = sp.edit().putBoolean("monitor_mode", v).apply()
+
 }

@@ -8,6 +8,12 @@ class RuleEngine(private val prefs: RulesPrefs) {
 
     fun evaluate(booking: ParsedBooking): String? {
         val fullCardLower = "${booking.bookingType} ${booking.dropPickup}".lowercase()
+        val pickupLower = booking.pickupText.ifBlank {
+            booking.dropPickup.lines().firstOrNull { it.lowercase().startsWith("pickup:") }?.substringAfter(":") ?: ""
+        }.trim().lowercase()
+        val dropLower = booking.dropText.ifBlank {
+            booking.dropPickup.lines().firstOrNull { it.lowercase().startsWith("drop:") }?.substringAfter(":") ?: ""
+        }.trim().lowercase()
 
         // 1. Unlabeled Booking (No fare shown)
         val isUnlabeled = booking.fare == null || booking.fare <= 0.0
@@ -29,61 +35,58 @@ class RuleEngine(private val prefs: RulesPrefs) {
             return "Extra Tip ₹0 < Min ₹${fmt(prefs.minExtraTip())}"
         }
 
-        // 4. Travel Distance (0.0 to 200.0 km)
+        // 4. Travel Distance
         if (booking.tripKm > 0.0) {
             if (booking.tripKm < prefs.minTripKm()) return "Trip ${fmt(booking.tripKm)}km < Min ${fmt(prefs.minTripKm())}km"
             if (booking.tripKm > prefs.maxTripKm()) return "Trip ${fmt(booking.tripKm)}km > Max ${fmt(prefs.maxTripKm())}km"
         }
 
-        // 5. Pickup Distance (Base 0.0 km to Max 10.0 km)
+        // 5. Pickup Distance
         if (prefs.pickupActive() && booking.pickupKm > 0.0 && booking.pickupKm > prefs.maxPickupKm()) {
             return "Pickup ${fmt(booking.pickupKm)}km > Max ${fmt(prefs.maxPickupKm())}km"
         }
 
-        // 6. Total Earning Filter (₹50 to ₹2000)
+        // 6. Total Earning Filter
         val fare = booking.fare
         if (prefs.earningFilterEnabled() && fare != null && fare > 0.0) {
             if (fare < prefs.minFare()) return "Total Fare ₹${fmt(fare)} < Min ₹${fmt(prefs.minFare())}"
             if (fare > prefs.maxFare()) return "Total Fare ₹${fmt(fare)} > Max ₹${fmt(prefs.maxFare())}"
         }
 
-        // 7. Per-Km Rate Check (Separate switch, ₹8/km minimum floor)
+        // 7. Per-Km Rate Check (₹8/km floor)
         if (prefs.perKmEnabled() && fare != null && fare > 0.0 && booking.tripKm > 0.0) {
             val minRate = prefs.minPerKmRate().coerceAtLeast(8.0f)
             val rate = fare / booking.tripKm
             if (rate < minRate) return "Rate ₹${fmt(rate)}/km < ₹${fmt(minRate)}/km"
         }
 
-        // 8. Blocked Drop Areas (matches anywhere in card / short labels)
-        if (prefs.blockedAreasEnabled()) {
-            for (b in parseActiveList(prefs.blockedAreas())) {
-                if (fullCardLower.contains(b)) return "Blocked area matched: $b"
-            }
-        }
-
-        // 9. Blocked Pickup Areas (matches pickup or card text)
+        // 8. Blocked Pickup Areas -> Check ONLY Pickup line
         if (prefs.blockedPickupEnabled()) {
-            val pickupSection = booking.dropPickup.lines()
-                .firstOrNull { it.lowercase().startsWith("pickup:") || it.lowercase().startsWith("location:") }
-                ?.lowercase() ?: fullCardLower
-            for (bp in parseActiveList(prefs.allowedPickupAreas())) {
-                if (pickupSection.contains(bp) || fullCardLower.contains(bp)) {
-                    return "Blocked pickup matched: $bp"
+            val blockedPickups = parseActiveList(prefs.allowedPickupAreas())
+            if (blockedPickups.isNotEmpty() && pickupLower.isNotEmpty()) {
+                for (bp in blockedPickups) {
+                    if (pickupLower.contains(bp)) return "Blocked pickup matched: $bp"
                 }
             }
         }
 
-        // 10. Strict Go-To Mode (ONLY accept rides matching configured Go-To destinations)
+        // 9. Blocked Drop Areas -> Check ONLY Drop line
+        if (prefs.blockedAreasEnabled()) {
+            val blockedDrops = parseActiveList(prefs.blockedAreas())
+            if (blockedDrops.isNotEmpty() && dropLower.isNotEmpty()) {
+                for (bd in blockedDrops) {
+                    if (dropLower.contains(bd)) return "Blocked drop matched: $bd"
+                }
+            }
+        }
+
+        // 10. Strict Go-To Mode -> Check ONLY Drop line
         if (prefs.goToEnabled()) {
             val targets = parseActiveList(prefs.allowedDropAreas())
-            if (targets.isEmpty()) {
-                return "Go-To ON but no Go-To location added"
-            }
-            val dropSection = booking.dropPickup.lines()
-                .firstOrNull { it.lowercase().startsWith("drop:") }
-                ?.lowercase() ?: fullCardLower
-            if (targets.none { dropSection.contains(it) || fullCardLower.contains(it) }) {
-                return "Outside Go-To destination"
+            if (targets.isEmpty()) return "Go-To ON but no Go-To location added"
+            if (dropLower.isEmpty()) return "Go-To ON but Drop address not readable"
+            if (targets.none { dropLower.contains(it) }) {
+                return "Drop '$dropLower' outside Go-To list"
             }
         }
 
