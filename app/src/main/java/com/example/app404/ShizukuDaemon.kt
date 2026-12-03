@@ -20,15 +20,11 @@ import java.net.ServerSocket
 import java.util.concurrent.Executors
 
 object ShizukuDaemon {
-
     private val TARGET_PACKAGES = setOf(
-        "com.rapido.rider",
-        "com.rapido.captain",
-        "com.ubercab.driver",
-        "com.porter.driver"
+        "com.rapido.rider", "com.rapido.captain",
+        "com.ubercab.driver", "com.porter.driver"
     )
     private val ACCEPT_REGEX = Regex("(?i)^(accept|accept ride|confirm|confirm booking|take ride|approve|yes)$")
-
     @Volatile private var engineEnabled = true
     @Volatile private var outWriter: PrintWriter? = null
 
@@ -39,12 +35,10 @@ object ShizukuDaemon {
         val uiAuto = createUiAutomation(ht.looper) ?: return
 
         try {
-            val info = uiAuto.serviceInfo
-            if (info != null) {
-                info.eventTypes = AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED or AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
-                info.flags = AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
-                info.notificationTimeout = 0L
-                uiAuto.serviceInfo = info
+            uiAuto.serviceInfo = uiAuto.serviceInfo?.apply {
+                eventTypes = AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED or AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
+                flags = AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
+                notificationTimeout = 0L
             }
         } catch (_: Throwable) { }
 
@@ -57,12 +51,13 @@ object ShizukuDaemon {
                     val reader = BufferedReader(InputStreamReader(client.getInputStream()))
                     var line: String?
                     while (reader.readLine().also { line = it } != null) {
+                        val cmd = line ?: continue
                         when {
-                            line == "ON" -> engineEnabled = true
-                            line == "OFF" -> engineEnabled = false
-                            line!!.startsWith("TAP:") -> {
-                                val parts = line!!.removePrefix("TAP:").split(",")
-                                if (parts.size == 2) injectTap(parts[0].toFloat(), parts[1].toFloat())
+                            cmd == "ON" -> engineEnabled = true
+                            cmd == "OFF" -> engineEnabled = false
+                            cmd.startsWith("TAP:") -> {
+                                val p = cmd.removePrefix("TAP:").split(",")
+                                if (p.size == 2) injectTap(p[0].toFloat(), p[1].toFloat())
                             }
                         }
                     }
@@ -102,17 +97,14 @@ object ShizukuDaemon {
         Looper.loop()
     }
 
-    private fun createUiAutomation(looper: Looper): UiAutomation? {
-        return try {
-            val conn = Class.forName("android.app.UiAutomationConnection").getDeclaredConstructor().newInstance()
-            val iConn = Class.forName("android.app.IUiAutomationConnection")
-            val ctor = UiAutomation::class.java.getDeclaredConstructor(Looper::class.java, iConn)
-            ctor.isAccessible = true
-            val uiAuto = ctor.newInstance(looper, conn)
-            UiAutomation::class.java.getDeclaredMethod("connect").apply { isAccessible = true }.invoke(uiAuto)
-            uiAuto
-        } catch (_: Throwable) { null }
-    }
+    private fun createUiAutomation(looper: Looper): UiAutomation? = try {
+        val conn = Class.forName("android.app.UiAutomationConnection").getDeclaredConstructor().newInstance()
+        val iConn = Class.forName("android.app.IUiAutomationConnection")
+        val ctor = UiAutomation::class.java.getDeclaredConstructor(Looper::class.java, iConn).apply { isAccessible = true }
+        val uiAuto = ctor.newInstance(looper, conn)
+        UiAutomation::class.java.getDeclaredMethod("connect").apply { isAccessible = true }.invoke(uiAuto)
+        uiAuto
+    } catch (_: Throwable) { null }
 
     private fun injectTap(x: Float, y: Float) {
         try {
@@ -123,8 +115,7 @@ object ShizukuDaemon {
             val inject = InputManager::class.java.getMethod("injectInputEvent", InputEvent::class.java, Int::class.javaPrimitiveType)
             inject.invoke(im, down, 0)
             inject.invoke(im, up, 0)
-            down.recycle()
-            up.recycle()
+            down.recycle(); up.recycle()
         } catch (_: Throwable) { }
     }
 }
