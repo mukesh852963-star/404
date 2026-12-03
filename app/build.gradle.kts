@@ -1,9 +1,11 @@
-import java.time.ZoneId
-import java.time.ZonedDateTime
-import java.time.format.DateTimeFormatter
+import java.util.Properties
 
-val buildDateCode: Int = (System.currentTimeMillis() / 1000L).toInt()
-val buildDateName: String = ZonedDateTime.now(ZoneId.of("Asia/Kolkata")).format(DateTimeFormatter.ofPattern("yyyy.MM.dd-HHmm"))
+val verProps = Properties().apply {
+    val f = rootProject.file("version.properties")
+    if (f.exists()) f.inputStream().use { load(it) }
+}
+val appVersionCode = verProps.getProperty("VERSION_CODE", "10001").trim().toInt()
+val appVersionName = verProps.getProperty("VERSION_NAME", "1.00.01").trim()
 
 plugins {
     id("com.android.application")
@@ -21,8 +23,8 @@ android {
         applicationId = "com.example.app404"
         minSdk = 26
         targetSdk = 35
-        versionCode = buildDateCode
-        versionName = buildDateName
+        versionCode = appVersionCode
+        versionName = appVersionName
     }
 
     signingConfigs {
