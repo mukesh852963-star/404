@@ -1,6 +1,11 @@
 import java.text.SimpleDateFormat
 import java.util.Date
+import java.util.Locale
 import java.util.TimeZone
+
+val istTz = TimeZone.getTimeZone("Asia/Kolkata")
+val buildDateCode = (System.currentTimeMillis() / 1000L).toInt()
+val buildDateName = SimpleDateFormat("yyyy.MM.dd-HHmm", Locale.US).apply { timeZone = istTz }.format(Date())
 
 plugins {
     id("com.android.application")
@@ -8,8 +13,7 @@ plugins {
     id("com.google.devtools.ksp")
 }
 
-val istTz = TimeZone.getTimeZone("Asia/Kolkata")
-val buildDateCode = SimpleDateFormat("yyMMddHHmm").apply { timeZone = istTz }.format(Date()).toInt()
+.toInt()
 val buildDateName = SimpleDateFormat("yyyy.MM.dd-HHmm").apply { timeZone = istTz }.format(Date())
 
 android {
