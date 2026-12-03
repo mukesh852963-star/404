@@ -409,7 +409,7 @@ class RulesFragment : Fragment() {
             val row = LinearLayout(ctx).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = android.view.Gravity.CENTER_VERTICAL
-                setPadding(dp(4), dp(8), dp(4), dp(8))
+                setPadding((4 * resources.displayMetrics.density).toInt(), (8 * resources.displayMetrics.density).toInt(), (4 * resources.displayMetrics.density).toInt(), (8 * resources.displayMetrics.density).toInt())
             }
             val lbl = TextView(ctx).apply {
                 text = title
@@ -425,9 +425,9 @@ class RulesFragment : Fragment() {
                 setTextColor(Color.parseColor("#38BDF8"))
                 gravity = android.view.Gravity.CENTER
                 textSize = 15f
-                setPadding(dp(12), dp(8), dp(12), dp(8))
+                setPadding((12 * resources.displayMetrics.density).toInt(), (8 * resources.displayMetrics.density).toInt(), (12 * resources.displayMetrics.density).toInt(), (8 * resources.displayMetrics.density).toInt())
                 setBackgroundColor(Color.parseColor("#161B22"))
-                layoutParams = LinearLayout.LayoutParams(dp(96), LinearLayout.LayoutParams.WRAP_CONTENT)
+                layoutParams = LinearLayout.LayoutParams((96 * resources.displayMetrics.density).toInt(), LinearLayout.LayoutParams.WRAP_CONTENT)
             }
             row.addView(lbl)
             row.addView(et)

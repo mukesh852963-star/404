@@ -125,4 +125,12 @@ class RulesPrefs private constructor(private val sp: SharedPreferences) {
     fun declineMode(): Boolean = sp.getBoolean("decline_mode", false)
     fun setDeclineMode(v: Boolean) = sp.edit().putBoolean("decline_mode", v).apply()
 
+
+    fun allowExtraTip(): Boolean = sp.getBoolean("allow_extra_tip", true)
+    fun setAllowExtraTip(v: Boolean) = sp.edit().putBoolean("allow_extra_tip", v).apply()
+    fun minExtraTip(): Float = sp.getFloat("min_extra_tip", 0f)
+    fun setMinExtraTip(v: Float) = sp.edit().putFloat("min_extra_tip", v).apply()
+    fun maxExtraTip(): Float = sp.getFloat("max_extra_tip", 500f)
+    fun setMaxExtraTip(v: Float) = sp.edit().putFloat("max_extra_tip", v).apply()
+
 }
