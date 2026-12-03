@@ -221,7 +221,9 @@ class BookingAccessibilityService : AccessibilityService() {
     }
 
     // App-specific accept dispatchers using natural human thumb touch (never robotic 0ms center click)
-    private fun acceptForApp(appName: String, root: AccessibilityNodeInfo, buttonLabel: String?) {
+    private fun if (!prefs.monitorMode()) {
+     acceptForApp(appName: String, root: AccessibilityNodeInfo, buttonLabel: String?)
+ } {
         when (appName.lowercase()) {
             "uber" -> acceptUber(root, buttonLabel)
             "rapido" -> acceptRapido(root, buttonLabel)
