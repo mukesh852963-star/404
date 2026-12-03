@@ -16,6 +16,7 @@ class RulesFragment : Fragment() {
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        view.post { bindCollapsibleSwitches(view) }
         super.onViewCreated(view, savedInstanceState)
         prefs = RulesPrefs.create(requireContext())
 
@@ -159,4 +160,29 @@ class RulesFragment : Fragment() {
             Toast.makeText(requireContext(), "Rules Saved!", Toast.LENGTH_SHORT).show()
         }
     }
+
+    private fun bindCollapsibleSwitches(root: View) {
+        val switchIds = listOf(
+            R.id.chk_kamai_filter,
+            R.id.chk_rate_filter,
+            R.id.chk_extra_tip,
+            R.id.chk_go_to,
+            R.id.chk_blocked_areas
+        )
+        for (id in switchIds) {
+            val sw = root.findViewById<android.widget.Switch>(id) ?: continue
+            val parent = sw.parent as? android.view.ViewGroup ?: continue
+            val swIndex = parent.indexOfChild(sw)
+            fun updateChildren(expanded: Boolean) {
+                for (i in (swIndex + 1) until parent.childCount) {
+                    parent.getChildAt(i).visibility = if (expanded) View.VISIBLE else View.GONE
+                }
+            }
+            updateChildren(sw.isChecked)
+            sw.setOnCheckedChangeListener { _, isChecked ->
+                updateChildren(isChecked)
+            }
+        }
+    }
+
 }

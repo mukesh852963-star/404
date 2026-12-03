@@ -3,26 +3,8 @@ class RuleEngine(private val prefs: RulesPrefs) {
     fun evaluate(b: ParsedBooking): String? {
         val raw = (b.bookingType + " " + b.dropPickup).lowercase()
         val type = b.bookingType.lowercase()
-        val isBike = type.contains("bike") || type.contains("moto")
-        val isAuto = type.contains("auto")
-        val isParcel = type.contains("parcel") || type.contains("porter") || type.contains("delivery")
-        val isCab = type.contains("cab") || type.contains("go") || type.contains("sedan") || type.contains("xl") || type.contains("premier")
-
-        if (isBike && !prefs.allowBike()) return "Declined: Bike disabled"
-        if (isAuto && !prefs.allowAuto()) return "Declined: Auto disabled"
-        if (isParcel && !prefs.allowParcel()) return "Declined: Parcel disabled"
-        if (isCab && !prefs.allowCab()) return "Declined: Cab disabled"
-        if (!isBike && !isAuto && !isParcel && !isCab && !prefs.allowBinaLabel()) return "Declined: Bina label disabled"
+        // Vehicle type restrictions removed: Auto & Bike rides evaluate directly on distance, fare & rate rules
         if (!prefs.allowBoost() && (raw.contains("boost") || raw.contains("saver"))) return "Declined: Boost/Saver disabled"
-
-        if (isCab) {
-            if (!prefs.allowCabXl() && raw.contains("xl")) return "Declined: Cab XL disabled"
-            if (!prefs.allowCabIntercity() && raw.contains("intercity")) return "Declined: Intercity disabled"
-            if (!prefs.allowCabPremium() && (raw.contains("premium") || raw.contains("premier"))) return "Declined: Premium disabled"
-            if (!prefs.allowCabEconomy() && raw.contains("economy")) return "Declined: Economy disabled"
-            if (!prefs.allowCabPriority() && raw.contains("priority")) return "Declined: Priority disabled"
-            if (!prefs.allowCabNonAc() && raw.contains("non ac")) return "Declined: Non AC disabled"
-        }
 
         if (b.pickupKm > prefs.pickupDistanceMax()) return "Declined: Pickup ${b.pickupKm}km > ${prefs.pickupDistanceMax()}km"
         if (b.tripKm < prefs.tripDistanceMin() || b.tripKm > prefs.tripDistanceMax()) return "Declined: Distance ${b.tripKm}km out of range"
