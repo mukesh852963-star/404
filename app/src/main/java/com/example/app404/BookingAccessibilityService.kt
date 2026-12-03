@@ -5,6 +5,7 @@ import android.accessibilityservice.AccessibilityServiceInfo
 import android.accessibilityservice.GestureDescription
 import android.graphics.Path
 import android.graphics.Rect
+import kotlin.random.Random
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import kotlinx.coroutines.CoroutineScope
@@ -123,17 +124,21 @@ class BookingAccessibilityService : AccessibilityService() {
         if (node == null) return false
         val txt = (node.text?.toString() ?: node.contentDescription?.toString() ?: "").trim()
         if (txt.isNotEmpty() && pattern.matches(txt)) {
-            var target: AccessibilityNodeInfo? = node
-            while (target != null) {
-                if (target.isClickable && target.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
-                    return true
-                }
-                target = target.parent
-            }
             val rect = Rect()
             node.getBoundsInScreen(rect)
+            // If text node bounds are tiny, walk up to its clickable container button bounds
+            var container: AccessibilityNodeInfo? = node.parent
+            while (container != null) {
+                val pRect = Rect()
+                container.getBoundsInScreen(pRect)
+                if (container.isClickable && !pRect.isEmpty && pRect.width() >= rect.width()) {
+                    rect.set(pRect)
+                    break
+                }
+                container = container.parent
+            }
             if (!rect.isEmpty) {
-                return tapCoordinates(rect.centerX().toFloat(), rect.centerY().toFloat())
+                return tapRandomHumanPoint(rect)
             }
         }
         for (i in 0 until node.childCount) {
@@ -142,10 +147,29 @@ class BookingAccessibilityService : AccessibilityService() {
         return false
     }
 
-    private fun tapCoordinates(x: Float, y: Float): Boolean {
-        val path = Path().apply { moveTo(x, y) }
+    private fun tapRandomHumanPoint(rect: Rect): Boolean {
+        // Keep a safe 15% inner padding so taps never miss the button edge
+        val padX = (rect.width() * 0.15f).toInt().coerceAtLeast(2)
+        val padY = (rect.height() * 0.15f).toInt().coerceAtLeast(2)
+        val minX = (rect.left + padX).coerceAtMost(rect.centerX())
+        val maxX = (rect.right - padX).coerceAtLeast(rect.centerX())
+        val minY = (rect.top + padY).coerceAtMost(rect.centerY())
+        val maxY = (rect.bottom - padY).coerceAtLeast(rect.centerY())
+
+        val startX = if (maxX > minX) Random.nextInt(minX, maxX + 1).toFloat() else rect.centerX().toFloat()
+        val startY = if (maxY > minY) Random.nextInt(minY, maxY + 1).toFloat() else rect.centerY().toFloat()
+
+        // Slight 1-3px finger micro-drift + randomized 12ms-25ms touch duration
+        val endX = (startX + Random.nextInt(-2, 3)).coerceIn(minX.toFloat(), maxX.toFloat())
+        val endY = (startY + Random.nextInt(-2, 3)).coerceIn(minY.toFloat(), maxY.toFloat())
+        val durationMs = Random.nextLong(12L, 26L)
+
+        val path = Path().apply {
+            moveTo(startX, startY)
+            lineTo(endX, endY)
+        }
         val gesture = GestureDescription.Builder()
-            .addStroke(GestureDescription.StrokeDescription(path, 0L, 12L))
+            .addStroke(GestureDescription.StrokeDescription(path, 0L, durationMs))
             .build()
         return dispatchGesture(gesture, null, null)
     }
