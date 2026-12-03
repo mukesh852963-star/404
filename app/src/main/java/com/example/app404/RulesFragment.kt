@@ -1,5 +1,6 @@
 package com.example.app404
 
+import android.app.AlertDialog
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
@@ -14,43 +15,86 @@ import android.widget.*
 import androidx.fragment.app.Fragment
 import com.google.android.material.slider.Slider
 import com.google.android.material.switchmaterial.SwitchMaterial
+import org.json.JSONArray
+import org.json.JSONObject
+import java.util.Locale
 
 class RulesFragment : Fragment() {
 
     private val prefs by lazy { RulesPrefs.create(requireContext()) }
 
+    data class AreaRuleItem(var name: String, var enabled: Boolean)
+
+    private fun loadAreaItems(raw: String): MutableList<AreaRuleItem> {
+        val list = mutableListOf<AreaRuleItem>()
+        val trimmed = raw.trim()
+        if (trimmed.isEmpty()) return list
+        if (trimmed.startsWith("[")) {
+            try {
+                val arr = JSONArray(trimmed)
+                for (i in 0 until arr.length()) {
+                    val obj = arr.getJSONObject(i)
+                    val n = obj.optString("name", "").trim()
+                    if (n.isNotEmpty()) list.add(AreaRuleItem(n, obj.optBoolean("enabled", true)))
+                }
+                return list
+            } catch (_: Throwable) { }
+        }
+        trimmed.split(",", "\n", ";").map { it.trim() }.filter { it.isNotEmpty() }.forEach {
+            list.add(AreaRuleItem(it, true))
+        }
+        return list
+    }
+
+    private fun serializeAreaItems(items: List<AreaRuleItem>): String {
+        val arr = JSONArray()
+        for (item in items) {
+            if (item.name.trim().isNotEmpty()) {
+                arr.put(JSONObject().apply {
+                    put("name", item.name.trim())
+                    put("enabled", item.enabled)
+                })
+            }
+        }
+        return arr.toString()
+    }
+
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
         val ctx = requireContext()
         val scroll = ScrollView(ctx).apply {
-            setBackgroundColor(Color.parseColor("#0F172A"))
+            setBackgroundColor(Color.parseColor("#080D17"))
             isFillViewport = true
         }
         val root = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(36, 36, 36, 64)
+            setPadding(32, 32, 32, 64)
         }
         scroll.addView(root)
 
-        fun sectionCard(title: String): LinearLayout {
+        fun styleCard(card: LinearLayout, active: Boolean) {
+            card.background = GradientDrawable().apply {
+                setColor(Color.parseColor(if (active) "#16263B" else "#0D131F"))
+                cornerRadius = 26f
+                setStroke(2, Color.parseColor(if (active) "#38BDF8" else "#1E293B"))
+            }
+        }
+
+        fun sectionCard(title: String, initiallyActive: Boolean = true): LinearLayout {
             val card = LinearLayout(ctx).apply {
                 orientation = LinearLayout.VERTICAL
-                setPadding(32, 28, 32, 28)
-                background = GradientDrawable().apply {
-                    setColor(Color.parseColor("#1E293B"))
-                    cornerRadius = 28f
-                    setStroke(2, Color.parseColor("#334155"))
-                }
+                setPadding(28, 24, 28, 24)
                 layoutParams = LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT
-                ).apply { bottomMargin = 28 }
+                ).apply { bottomMargin = 24 }
             }
+            styleCard(card, initiallyActive)
             val header = TextView(ctx).apply {
                 text = title
-                setTextColor(Color.parseColor("#38BDF8"))
+                setTextColor(Color.parseColor(if (initiallyActive) "#38BDF8" else "#64748B"))
                 textSize = 15f
                 setTypeface(null, Typeface.BOLD)
-                setPadding(0, 0, 0, 18)
+                setPadding(0, 0, 0, 14)
             }
             card.addView(header)
             root.addView(card)
@@ -61,17 +105,34 @@ class RulesFragment : Fragment() {
             val row = LinearLayout(ctx).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                setPadding(0, 10, 0, 10)
+                setPadding(20, 12, 20, 12)
+                background = GradientDrawable().apply {
+                    setColor(Color.parseColor(if (initial) "#132A42" else "#0B101B"))
+                    cornerRadius = 18f
+                    setStroke(2, Color.parseColor(if (initial) "#0EA5E9" else "#1E293B"))
+                }
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply { bottomMargin = 10 }
             }
             val tv = TextView(ctx).apply {
                 text = label
-                setTextColor(Color.parseColor("#F1F5F9"))
-                textSize = 14f
+                setTextColor(Color.parseColor(if (initial) "#F8FAFC" else "#64748B"))
+                textSize = 13.5f
                 layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
             }
             val sw = SwitchMaterial(ctx).apply {
                 isChecked = initial
-                setOnCheckedChangeListener { _, checked -> onChange(checked) }
+                setOnCheckedChangeListener { _, checked ->
+                    row.background = GradientDrawable().apply {
+                        setColor(Color.parseColor(if (checked) "#132A42" else "#0B101B"))
+                        cornerRadius = 18f
+                        setStroke(2, Color.parseColor(if (checked) "#0EA5E9" else "#1E293B"))
+                    }
+                    tv.setTextColor(Color.parseColor(if (checked) "#F8FAFC" else "#64748B"))
+                    onChange(checked)
+                }
             }
             row.addView(tv)
             row.addView(sw)
@@ -79,92 +140,253 @@ class RulesFragment : Fragment() {
             return sw
         }
 
-        fun addSlider(parent: LinearLayout, title: String, unit: String, minVal: Float, maxVal: Float, step: Float, initial: Float): Slider {
+        fun addSliderWithInput(
+            parent: LinearLayout,
+            title: String,
+            unit: String,
+            minVal: Float,
+            maxVal: Float,
+            step: Float,
+            initial: Float
+        ): Slider {
+            val headerRow = LinearLayout(ctx).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(0, 10, 0, 4)
+            }
             val tv = TextView(ctx).apply {
-                text = "$title: ${String.format("%.1f", initial)} $unit"
+                text = title
                 setTextColor(Color.parseColor("#E2E8F0"))
                 textSize = 13.5f
-                setPadding(0, 12, 0, 2)
+                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
             }
+            val valuePill = TextView(ctx).apply {
+                text = "${String.format(Locale.US, "%.1f", initial)} $unit"
+                setTextColor(Color.parseColor("#38BDF8"))
+                textSize = 13.5f
+                setTypeface(null, Typeface.BOLD)
+                setPadding(22, 10, 22, 10)
+                background = GradientDrawable().apply {
+                    setColor(Color.parseColor("#0B1324"))
+                    cornerRadius = 16f
+                    setStroke(2, Color.parseColor("#38BDF8"))
+                }
+            }
+            headerRow.addView(tv)
+            headerRow.addView(valuePill)
+
             val slider = Slider(ctx).apply {
                 valueFrom = minVal
                 valueTo = maxVal
                 stepSize = step
                 value = initial.coerceIn(minVal, maxVal)
                 addOnChangeListener { _, value, _ ->
-                    tv.text = "$title: ${String.format("%.1f", value)} $unit"
+                    valuePill.text = "${String.format(Locale.US, "%.1f", value)} $unit"
                 }
             }
-            parent.addView(tv)
+
+            valuePill.setOnClickListener {
+                val input = EditText(ctx).apply {
+                    inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
+                    setText(String.format(Locale.US, "%.1f", slider.value))
+                    setSelection(text.length)
+                }
+                AlertDialog.Builder(ctx)
+                    .setTitle("$title ($unit)")
+                    .setView(input)
+                    .setPositiveButton("OK") { _, _ ->
+                        val typed = input.text.toString().trim().toFloatOrNull()
+                        if (typed != null) {
+                            val clamped = typed.coerceIn(minVal, maxVal)
+                            val snapped = if (step > 0f) {
+                                val steps = Math.round((clamped - minVal) / step)
+                                (minVal + steps * step).coerceIn(minVal, maxVal)
+                            } else clamped
+                            slider.value = snapped
+                            valuePill.text = "${String.format(Locale.US, "%.1f", snapped)} $unit"
+                        }
+                    }
+                    .setNegativeButton("Cancel", null)
+                    .show()
+            }
+
+            parent.addView(headerRow)
             parent.addView(slider)
             return slider
         }
 
-        fun addInput(parent: LinearLayout, hintText: String, initial: String): EditText {
-            val et = EditText(ctx).apply {
-                hint = hintText
-                setText(initial)
-                setTextColor(Color.WHITE)
-                setHintTextColor(Color.parseColor("#94A3B8"))
-                textSize = 13.5f
-                inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
-                setPadding(24, 20, 24, 20)
+        fun addAreaManager(parent: LinearLayout, title: String, hintText: String, initialRaw: String): MutableList<AreaRuleItem> {
+            val items = loadAreaItems(initialRaw)
+            val box = LinearLayout(ctx).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(20, 16, 20, 16)
                 background = GradientDrawable().apply {
-                    setColor(Color.parseColor("#0F172A"))
-                    cornerRadius = 18f
-                    setStroke(2, Color.parseColor("#475569"))
+                    setColor(Color.parseColor("#0B1220"))
+                    cornerRadius = 20f
+                    setStroke(2, Color.parseColor("#334155"))
                 }
                 layoutParams = LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT
-                ).apply { topMargin = 10; bottomMargin = 14 }
+                ).apply { topMargin = 10; bottomMargin = 12 }
             }
-            parent.addView(et)
-            return et
+            val lbl = TextView(ctx).apply {
+                text = title
+                setTextColor(Color.parseColor("#93C5FD"))
+                textSize = 13f
+                setTypeface(null, Typeface.BOLD)
+                setPadding(0, 0, 0, 10)
+            }
+            box.addView(lbl)
+
+            val inputRow = LinearLayout(ctx).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            val et = EditText(ctx).apply {
+                hint = hintText
+                setTextColor(Color.WHITE)
+                setHintTextColor(Color.parseColor("#64748B"))
+                textSize = 13f
+                singleLine = true
+                setPadding(20, 14, 20, 14)
+                background = GradientDrawable().apply {
+                    setColor(Color.parseColor("#111C30"))
+                    cornerRadius = 14f
+                    setStroke(2, Color.parseColor("#475569"))
+                }
+                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = 12 }
+            }
+            val btnAdd = Button(ctx).apply {
+                text = "+ Add"
+                setTextColor(Color.WHITE)
+                textSize = 12.5f
+                setTypeface(null, Typeface.BOLD)
+                background = GradientDrawable().apply {
+                    setColor(Color.parseColor("#0284C7"))
+                    cornerRadius = 14f
+                }
+            }
+            inputRow.addView(et)
+            inputRow.addView(btnAdd)
+            box.addView(inputRow)
+
+            val listContainer = LinearLayout(ctx).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(0, 10, 0, 0)
+            }
+            box.addView(listContainer)
+
+            fun renderList() {
+                listContainer.removeAllViews()
+                for (i in items.indices) {
+                    val item = items[i]
+                    val itemRow = LinearLayout(ctx).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        gravity = Gravity.CENTER_VERTICAL
+                        setPadding(16, 8, 12, 8)
+                        background = GradientDrawable().apply {
+                            setColor(Color.parseColor(if (item.enabled) "#142D46" else "#090E18"))
+                            cornerRadius = 14f
+                            setStroke(1, Color.parseColor(if (item.enabled) "#38BDF8" else "#1E293B"))
+                        }
+                        layoutParams = LinearLayout.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT,
+                            ViewGroup.LayoutParams.WRAP_CONTENT
+                        ).apply { topMargin = 8 }
+                    }
+                    val nameTv = TextView(ctx).apply {
+                        text = item.name
+                        setTextColor(Color.parseColor(if (item.enabled) "#F8FAFC" else "#64748B"))
+                        textSize = 13f
+                        layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                    }
+                    val sw = SwitchMaterial(ctx).apply {
+                        isChecked = item.enabled
+                        setOnCheckedChangeListener { _, checked ->
+                            item.enabled = checked
+                            renderList()
+                        }
+                    }
+                    val delBtn = TextView(ctx).apply {
+                        text = " ✕ "
+                        setTextColor(Color.parseColor("#F87171"))
+                        textSize = 15f
+                        setTypeface(null, Typeface.BOLD)
+                        setPadding(16, 8, 12, 8)
+                        setOnClickListener {
+                            items.removeAt(i)
+                            renderList()
+                        }
+                    }
+                    itemRow.addView(nameTv)
+                    itemRow.addView(sw)
+                    itemRow.addView(delBtn)
+                    listContainer.addView(itemRow)
+                }
+            }
+
+            btnAdd.setOnClickListener {
+                val rawText = et.text.toString().trim()
+                if (rawText.isNotEmpty()) {
+                    rawText.split(",").map { it.trim() }.filter { it.isNotEmpty() }.forEach { part ->
+                        if (items.none { it.name.equals(part, ignoreCase = true) }) {
+                            items.add(AreaRuleItem(part, true))
+                        }
+                    }
+                    et.setText("")
+                    renderList()
+                }
+            }
+
+            renderList()
+            parent.addView(box)
+            return items
         }
 
-        // 1. Booking Type Filter (Rapido & Porter removed)
-        val cardTypes = sectionCard("1. Booking Type Filter")
+        // 1. Booking Type Filter
+        val cardTypes = sectionCard("1. Booking Type Filter", true)
         val swPostServer = addToggle(cardTypes, "Post Server / Postpaid Booking", prefs.allowPostServer()) {}
         val swUnlabeled = addToggle(cardTypes, "Unlabeled Booking (बिना लेबल वाली बुकिंग)", prefs.allowUnlabeled()) {}
         val swExtraTrip = addToggle(cardTypes, "Extra Trip / Multi-Stop Ride", prefs.allowExtraTrip()) {}
 
         // 2. Travel & Pickup Distance
-        val cardDist = sectionCard("2. Travel & Pickup Distance")
-        val slMinTrip = addSlider(cardDist, "Minimum Travel Distance", "km", 0f, 30f, 0.5f, prefs.minTripKm())
-        val slMaxTrip = addSlider(cardDist, "Maximum Travel Distance", "km", 1f, 80f, 1f, prefs.maxTripKm())
+        val cardDist = sectionCard("2. Travel & Pickup Distance", true)
+        val slMinTrip = addSliderWithInput(cardDist, "Minimum Travel Distance", "km", 0f, 30f, 0.5f, prefs.minTripKm())
+        val slMaxTrip = addSliderWithInput(cardDist, "Maximum Travel Distance", "km", 1f, 80f, 0.5f, prefs.maxTripKm())
         val swPickupActive = addToggle(cardDist, "Trip Pickup Distance Active", prefs.pickupActive()) {}
-        val slMaxPickup = addSlider(cardDist, "Max Pickup Distance", "km", 0.5f, 15f, 0.5f, prefs.maxPickupKm())
+        val slMaxPickup = addSliderWithInput(cardDist, "Max Pickup Distance", "km", 0.5f, 15f, 0.5f, prefs.maxPickupKm())
         slMaxPickup.isEnabled = prefs.pickupActive()
         swPickupActive.setOnCheckedChangeListener { _, checked -> slMaxPickup.isEnabled = checked }
 
-        // 3. Earning & Per-Km Rate (Per-Hour removed, Min/Max Fare inside Earning Filter)
-        val cardEarn = sectionCard("3. Earning & Per-Km Rate")
+        // 3. Earning & Per-Km Rate
+        val cardEarn = sectionCard("3. Earning & Per-Km Rate", prefs.earningFilterEnabled())
         val swEarning = addToggle(cardEarn, "Earning Filter ON/OFF", prefs.earningFilterEnabled()) {}
         val earningBox = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
             visibility = if (prefs.earningFilterEnabled()) View.VISIBLE else View.GONE
         }
-        val slMinFare = addSlider(earningBox, "Minimum Fare", "₹", 10f, 500f, 5f, prefs.minFare())
-        val slMaxFare = addSlider(earningBox, "Maximum Fare", "₹", 50f, 5000f, 25f, prefs.maxFare())
+        val slMinFare = addSliderWithInput(earningBox, "Minimum Fare", "₹", 10f, 500f, 5f, prefs.minFare())
+        val slMaxFare = addSliderWithInput(earningBox, "Maximum Fare", "₹", 50f, 5000f, 25f, prefs.maxFare())
         cardEarn.addView(earningBox)
         swEarning.setOnCheckedChangeListener { _, checked ->
             earningBox.visibility = if (checked) View.VISIBLE else View.GONE
+            styleCard(cardEarn, checked)
         }
+        val slMinRate = addSliderWithInput(cardEarn, "Minimum Per Km Rate", "₹/km", 0f, 50f, 0.5f, prefs.minPerKmRate())
+        val slFixedMinKm = addSliderWithInput(cardEarn, "Fixed Minimum Km Match Base", "km", 0f, 25f, 0.5f, prefs.fixedMinKm())
 
-        val slMinRate = addSlider(cardEarn, "Minimum Per Km Rate", "₹/km", 0f, 50f, 0.5f, prefs.minPerKmRate())
-        val slFixedMinKm = addSlider(cardEarn, "Fixed Minimum Km Match Base", "km", 0f, 25f, 0.5f, prefs.fixedMinKm())
-
-        // 4. Go-To & Multiple Route Control
-        val cardGoTo = sectionCard("4. Go-To & Route Control")
+        // 4. Go-To & Route Control with per-area ON/OFF switches
+        val cardGoTo = sectionCard("4. Go-To & Route Control", prefs.goToEnabled())
         val swGoTo = addToggle(cardGoTo, "Go-To Mode (Slide ON/OFF)", prefs.goToEnabled()) {}
-        val etDrop = addInput(cardGoTo, "कहाँ जाना है (Allowed Drop Areas: e.g. Sector 62, Noida)", prefs.allowedDropAreas())
-        val etBlocked = addInput(cardGoTo, "कहाँ नहीं जाना है (Blocked Areas: e.g. Ghaziabad, Old Delhi)", prefs.blockedAreas())
-        val etPickup = addInput(cardGoTo, "कहाँ से पिकअप करना है (Allowed Pickup Areas)", prefs.allowedPickupAreas())
-        val etMultiRoute = addInput(cardGoTo, "Multiple Routes (कॉमा से कई रूट लिखें)", prefs.multipleRoutes())
+        swGoTo.setOnCheckedChangeListener { _, checked -> styleCard(cardGoTo, checked) }
+        val dropItems = addAreaManager(cardGoTo, "कहाँ जाना है (Allowed Drop Areas)", "e.g. Sector 62, Noida", prefs.allowedDropAreas())
+        val blockedItems = addAreaManager(cardGoTo, "कहाँ नहीं जाना है (Blocked Areas)", "e.g. Ghaziabad, Old Delhi", prefs.blockedAreas())
+        val pickupItems = addAreaManager(cardGoTo, "कहाँ से पिकअप करना है (Allowed Pickup Areas)", "e.g. Sector 18, Botanical", prefs.allowedPickupAreas())
+        val multiRouteItems = addAreaManager(cardGoTo, "Multiple Routes (कई रूट)", "e.g. Pari Chowk, Expressway", prefs.multipleRoutes())
 
-        // 5. Floating Button, Voice & Screen-Off Accept
-        val cardControls = sectionCard("5. Floating Bubble, Voice & Screen")
+        // 5. Floating Bubble, Voice & Screen
+        val cardControls = sectionCard("5. Floating Bubble, Voice & Screen", true)
         val swBubble = addToggle(cardControls, "Floating Button ON/OFF", prefs.floatingBubbleEnabled()) { enabled ->
             prefs.setFloatingBubbleEnabled(enabled)
             val intent = Intent(ctx, OverlayService::class.java)
@@ -173,7 +395,7 @@ class RulesFragment : Fragment() {
         val swSpeak = addToggle(cardControls, "Speak on Ride Accept (बोल के बताओ)", prefs.speakOnAccept()) {}
         val swScreenOff = addToggle(cardControls, "Accept Ride While Screen Off/On", prefs.acceptWhileScreenOff()) {}
 
-        // 6. Bottom Action Buttons: Restore Default & Save Rules
+        // 6. Bottom Action Buttons
         val btnRow = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
@@ -187,7 +409,7 @@ class RulesFragment : Fragment() {
             text = "Restore Default"
             setTextColor(Color.WHITE)
             background = GradientDrawable().apply {
-                setColor(Color.parseColor("#475569"))
+                setColor(Color.parseColor("#334155"))
                 cornerRadius = 22f
             }
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = 14 }
@@ -224,10 +446,10 @@ class RulesFragment : Fragment() {
                 prefs.setFixedMinKm(slFixedMinKm.value)
 
                 prefs.setGoToEnabled(swGoTo.isChecked)
-                prefs.setAllowedDropAreas(etDrop.text.toString())
-                prefs.setBlockedAreas(etBlocked.text.toString())
-                prefs.setAllowedPickupAreas(etPickup.text.toString())
-                prefs.setMultipleRoutes(etMultiRoute.text.toString())
+                prefs.setAllowedDropAreas(serializeAreaItems(dropItems))
+                prefs.setBlockedAreas(serializeAreaItems(blockedItems))
+                prefs.setAllowedPickupAreas(serializeAreaItems(pickupItems))
+                prefs.setMultipleRoutes(serializeAreaItems(multiRouteItems))
 
                 prefs.setFloatingBubbleEnabled(swBubble.isChecked)
                 prefs.setSpeakOnAccept(swSpeak.isChecked)

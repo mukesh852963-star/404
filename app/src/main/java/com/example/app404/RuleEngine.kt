@@ -1,11 +1,16 @@
 package com.example.app404
 
+import org.json.JSONArray
+import java.util.Locale
+
 class RuleEngine(private val prefs: RulesPrefs) {
+
+    private fun fmt(v: Number): String = String.format(Locale.US, "%.1f", v.toDouble())
 
     fun evaluate(booking: ParsedBooking): String? {
         val rawLower = "${booking.bookingType} ${booking.dropPickup}".lowercase()
 
-        // 1. Booking Type Checks (Post Server, Unlabeled, Extra Trip)
+        // 1. Booking Type Checks
         val isPostServer = rawLower.contains("postpaid") || rawLower.contains("post server") || rawLower.contains("post-paid")
         if (isPostServer && !prefs.allowPostServer()) {
             return "Post Server booking disabled"
@@ -25,45 +30,45 @@ class RuleEngine(private val prefs: RulesPrefs) {
         val minKm = maxOf(prefs.minTripKm(), prefs.fixedMinKm())
         val maxKm = prefs.maxTripKm()
         if (booking.tripKm > 0.0) {
-            if (booking.tripKm < minKm) return "Trip ${booking.tripKm}km < Min ${minKm}km"
-            if (booking.tripKm > maxKm) return "Trip ${booking.tripKm}km > Max ${maxKm}km"
+            if (booking.tripKm < minKm) return "Trip ${fmt(booking.tripKm)}km < Min ${fmt(minKm)}km"
+            if (booking.tripKm > maxKm) return "Trip ${fmt(booking.tripKm)}km > Max ${fmt(maxKm)}km"
         }
 
         // 3. Active Pickup Distance Check
         if (prefs.pickupActive() && booking.pickupKm > 0.0 && booking.pickupKm > prefs.maxPickupKm()) {
-            return "Pickup ${booking.pickupKm}km > Max ${String.format(java.util.Locale.US, "%.1f", prefs.maxPickupKm())}km"
+            return "Pickup ${fmt(booking.pickupKm)}km > Max ${fmt(prefs.maxPickupKm())}km"
         }
 
-        // 4. Earning Filter (Min & Max Fare only)
+        // 4. Earning Filter
         val fare = booking.fare
         if (prefs.earningFilterEnabled() && fare != null) {
-            if (fare < prefs.minFare()) return "Fare ₹$fare < Min ₹${prefs.minFare()}"
-            if (fare > prefs.maxFare()) return "Fare ₹$fare > Max ₹${prefs.maxFare()}"
+            if (fare < prefs.minFare()) return "Fare ₹${fmt(fare)} < Min ₹${fmt(prefs.minFare())}"
+            if (fare > prefs.maxFare()) return "Fare ₹${fmt(fare)} > Max ₹${fmt(prefs.maxFare())}"
         }
 
-        // 5. Per-Km Rate Check (Per-Hour removed)
+        // 5. Per-Km Rate Check
         val minRate = prefs.minPerKmRate()
         if (minRate > 0f && fare != null && booking.tripKm > 0.0) {
             val rate = fare / booking.tripKm
-            if (rate < minRate) return "Rate ₹${String.format("%.1f", rate)}/km < ₹$minRate/km"
+            if (rate < minRate) return "Rate ₹${fmt(rate)}/km < ₹${fmt(minRate)}/km"
         }
 
-        // 6. Blocked Areas Check (Always active)
+        // 6. Blocked Areas Check (only enabled items)
         val addrLower = booking.dropPickup.lowercase()
-        val blocked = parseList(prefs.blockedAreas())
+        val blocked = parseActiveList(prefs.blockedAreas())
         for (b in blocked) {
             if (addrLower.contains(b)) return "Blocked area: $b"
         }
 
-        // 7. Allowed Pickup Areas Check
-        val allowedPickups = parseList(prefs.allowedPickupAreas())
+        // 7. Allowed Pickup Areas Check (only enabled items)
+        val allowedPickups = parseActiveList(prefs.allowedPickupAreas())
         if (allowedPickups.isNotEmpty() && allowedPickups.none { addrLower.contains(it) }) {
             return "Pickup outside allowed areas"
         }
 
-        // 8. Go-To Mode & Multiple Routes Check
+        // 8. Go-To Mode & Multiple Routes Check (only enabled items)
         if (prefs.goToEnabled()) {
-            val targets = parseList(prefs.allowedDropAreas()) + parseList(prefs.multipleRoutes())
+            val targets = parseActiveList(prefs.allowedDropAreas()) + parseActiveList(prefs.multipleRoutes())
             if (targets.isNotEmpty() && targets.none { addrLower.contains(it) }) {
                 return "Not matching Go-To / Multiple Routes"
             }
@@ -72,8 +77,27 @@ class RuleEngine(private val prefs: RulesPrefs) {
         return null
     }
 
-    private fun parseList(raw: String): List<String> =
-        raw.split(",", "\n", ";")
+    private fun parseActiveList(raw: String): List<String> {
+        val trimmed = raw.trim()
+        if (trimmed.isEmpty()) return emptyList()
+        if (trimmed.startsWith("[")) {
+            return try {
+                val arr = JSONArray(trimmed)
+                val out = mutableListOf<String>()
+                for (i in 0 until arr.length()) {
+                    val obj = arr.getJSONObject(i)
+                    if (obj.optBoolean("enabled", true)) {
+                        val n = obj.optString("name", "").trim().lowercase()
+                        if (n.isNotEmpty()) out.add(n)
+                    }
+                }
+                out
+            } catch (_: Throwable) {
+                emptyList()
+            }
+        }
+        return trimmed.split(",", "\n", ";")
             .map { it.trim().lowercase() }
             .filter { it.isNotEmpty() }
+    }
 }
