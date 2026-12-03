@@ -69,6 +69,7 @@ class BookingAccessibilityService : AccessibilityService() {
             feedbackType = AccessibilityServiceInfo.FEEDBACK_GENERIC
             flags = AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
             notificationTimeout = 0L
+            packageNames = BOOKING_PACKAGES.toTypedArray()
         }
         try {
             tts = TextToSpeech(this) { if (it == TextToSpeech.SUCCESS) tts?.language = Locale("hi", "IN") }
@@ -82,7 +83,7 @@ class BookingAccessibilityService : AccessibilityService() {
         if (event == null) return
         if (UpdateManager.isExpiredLockout(this)) { disconnectNow(); return }
         val pkg = event.packageName?.toString() ?: return
-        if (pkg in PAYMENT_PACKAGES) { disconnectNow(); return }
+        // Payment apps ignored cleanly without killing permission
         if (pkg !in BOOKING_PACKAGES || !prefs.engineEnabled()) return
 
         val root = rootInActiveWindow ?: return
