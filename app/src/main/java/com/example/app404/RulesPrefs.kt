@@ -106,4 +106,17 @@ class RulesPrefs private constructor(private val sp: SharedPreferences) {
             .putBoolean("accept_while_screen_off", true)
             .apply()
     }
+
+    // Backward-compatible aliases used by StatusFragment, ChecksFragment, OverlayService & Service
+    fun saveEngineEnabled(v: Boolean) = setEngineEnabled(v)
+    fun serviceMode(): String = sp.getString("service_mode", if (monitorMode()) "MONITOR" else "ACTIVE") ?: "ACTIVE"
+    fun saveServiceMode(mode: String) {
+        sp.edit().putString("service_mode", mode).apply()
+        setMonitorMode(mode.equals("MONITOR", ignoreCase = true))
+    }
+    fun goToAutoOff(): Boolean = sp.getBoolean("goto_auto_off", false)
+    fun setGoToAutoOff(v: Boolean) = sp.edit().putBoolean("goto_auto_off", v).apply()
+    fun declineMode(): Boolean = sp.getBoolean("decline_mode", false)
+    fun setDeclineMode(v: Boolean) = sp.edit().putBoolean("decline_mode", v).apply()
+
 }
