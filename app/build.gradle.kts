@@ -12,11 +12,22 @@ android {
         applicationId = "com.example.app404"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
+        versionCode = (System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: (System.currentTimeMillis() / 10000).toInt())
         versionName = "1.0"
     }
 
+    signingConfigs {
+        create("fixedDebug") {
+            storeFile = file("release-key.jks")
+            storePassword = "app404pass"
+            keyAlias = "app404key"
+            keyPassword = "app404pass"
+        }
+    }
     buildTypes {
+        getByName("debug") {
+            signingConfig = signingConfigs.getByName("fixedDebug")
+        }
         release {
             isMinifyEnabled = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
