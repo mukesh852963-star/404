@@ -401,8 +401,50 @@ class RulesFragment : Fragment() {
         // 1. Booking Type Filter
         val cardTypes = sectionCard("1. Booking Type Filter", true)
         val swBoostService = addToggle(cardTypes, "Boost Service (ON: 10-20ms Fast | OFF: 50-300ms Human)", prefs.allowPostServer()) {}
-        val swUnlabeled = addToggle(cardTypes, "Unlabeled Booking (बिना लेबल वाली बुकिंग)", prefs.allowUnlabeled()) {}
-        val swExtraTrip = addToggle(cardTypes, "Extra Trip / Multi-Stop Ride", prefs.allowExtraTrip()) {}
+        val swUnlabeled = addToggle(cardTypes, "Unlabeled Booking (बिना अमाउंट वाली राइड)", prefs.allowUnlabeled()) {}
+        val swExtraTrip = addToggle(cardTypes, "Multi-Stop Ride (1, 2, 3 स्टॉप वाली राइड)", prefs.allowExtraTrip()) {}
+        val swExtraTip = addToggle(cardTypes, "Extra Tip / Surcharge Ride ON/OFF", prefs.allowExtraTip()) {}
+
+        fun makeTipInputRow(parent: LinearLayout, title: String, initVal: Float): EditText {
+            val row = LinearLayout(ctx).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = android.view.Gravity.CENTER_VERTICAL
+                setPadding(dp(4), dp(8), dp(4), dp(8))
+            }
+            val lbl = TextView(ctx).apply {
+                text = title
+                setTextColor(Color.parseColor("#E6EDF3"))
+                textSize = 14f
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            }
+            val et = EditText(ctx).apply {
+                inputType = android.text.InputType.TYPE_CLASS_NUMBER
+                setText(if (initVal > 0f) String.format(Locale.US, "%.0f", initVal) else "")
+                hint = "0"
+                setHintTextColor(Color.parseColor("#6E7681"))
+                setTextColor(Color.parseColor("#38BDF8"))
+                gravity = android.view.Gravity.CENTER
+                textSize = 15f
+                setPadding(dp(12), dp(8), dp(12), dp(8))
+                setBackgroundColor(Color.parseColor("#161B22"))
+                layoutParams = LinearLayout.LayoutParams(dp(96), LinearLayout.LayoutParams.WRAP_CONTENT)
+            }
+            row.addView(lbl)
+            row.addView(et)
+            parent.addView(row)
+            return et
+        }
+
+        val tipBox = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = if (prefs.allowExtraTip()) View.VISIBLE else View.GONE
+        }
+        val etMinTip = makeTipInputRow(tipBox, "Minimum Extra Tip (₹)", prefs.minExtraTip())
+        val etMaxTip = makeTipInputRow(tipBox, "Maximum Extra Tip (₹)", prefs.maxExtraTip())
+        cardTypes.addView(tipBox)
+        swExtraTip.setOnCheckedChangeListener { _, checked ->
+            tipBox.visibility = if (checked) View.VISIBLE else View.GONE
+        }
 
         // 2. Travel & Pickup Distance
         val cardDist = sectionCard("2. Travel & Pickup Distance", true)
@@ -501,6 +543,11 @@ class RulesFragment : Fragment() {
                 prefs.setAllowPostServer(swBoostService.isChecked)
                 prefs.setAllowUnlabeled(swUnlabeled.isChecked)
                 prefs.setAllowExtraTrip(swExtraTrip.isChecked)
+                prefs.setAllowExtraTip(swExtraTip.isChecked)
+                val minT = etMinTip.text.toString().trim().toFloatOrNull() ?: 0f
+                val maxT = etMaxTip.text.toString().trim().toFloatOrNull() ?: 500f
+                prefs.setMinExtraTip(minT)
+                prefs.setMaxExtraTip(if (maxT >= minT) maxT else minT)
 
                 prefs.setMinTripKm(slMinTrip.value)
                 prefs.setMaxTripKm(slMaxTrip.value)
