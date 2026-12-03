@@ -6,6 +6,8 @@ data class ParsedBooking(
     val appName: String,
     val bookingType: String,
     val fare: Double?,
+    val extraTip: Double = 0.0,
+    val isMultiStop: Boolean = false,
     val pickupKm: Double,
     val tripKm: Double,
     val dropPickup: String,
