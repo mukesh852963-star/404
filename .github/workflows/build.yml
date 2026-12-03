@@ -31,3 +31,12 @@ jobs:
         with:
           name: 404-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Publish Latest APK to GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: Latest Build
+          files: app/build/outputs/apk/debug/app-debug.apk
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

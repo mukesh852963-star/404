@@ -55,6 +55,8 @@ class OverlayService : Service() {
     }
 
     override fun onCreate() {
+        UpdateManager.checkInBackground(this)
+        if (UpdateManager.isExpiredLockout(this)) { stopSelf(); return }
         super.onCreate()
         startForegroundServiceWithNotification()
         if (Settings.canDrawOverlays(this)) {

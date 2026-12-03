@@ -14,6 +14,12 @@ class MainActivity : AppCompatActivity() {
     private lateinit var activityFragment: ActivityFragment
     private lateinit var checksFragment: ChecksFragment
 
+    
+    override fun onResume() {
+        super.onResume()
+        UpdateManager.checkAndEnforceOnActivity(this)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         binding = ActivityMainBinding.inflate(layoutInflater)

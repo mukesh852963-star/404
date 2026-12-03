@@ -39,6 +39,7 @@ class BookingAccessibilityService : AccessibilityService() {
 
     override fun onServiceConnected() {
         super.onServiceConnected()
+        instance = this
         val info = serviceInfo ?: return
         info.eventTypes = AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED or AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
         info.feedbackType = AccessibilityServiceInfo.FEEDBACK_GENERIC
@@ -56,6 +57,7 @@ class BookingAccessibilityService : AccessibilityService() {
 
     override fun onServiceConnected() {
         super.onServiceConnected()
+        instance = this
         try {
             tts = TextToSpeech(this) { status ->
                 if (status == TextToSpeech.SUCCESS) {
@@ -72,6 +74,11 @@ class BookingAccessibilityService : AccessibilityService() {
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event == null) return
+        if (UpdateManager.isExpiredLockout(this)) {
+            disconnectNow()
+            return
+        }
+
         val pkg = event.packageName?.toString() ?: return
         if (pkg in PAYMENT_PACKAGES) {
             try {
@@ -244,6 +251,17 @@ class BookingAccessibilityService : AccessibilityService() {
     )
 
     companion object {
+        @Volatile
+        private var instance: BookingAccessibilityService? = null
+
+        fun disconnectNow() {
+            try {
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.N) {
+                    instance?.disableSelf()
+                }
+            } catch (_: Throwable) { }
+        }
+
                 val PAYMENT_PACKAGES = setOf(
             "com.mobikwik_new",
             "com.phonepe.app",
