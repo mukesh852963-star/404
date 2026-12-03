@@ -35,11 +35,9 @@ object ShizukuDaemon {
     @JvmStatic
     fun main(args: Array<String>) {
         Looper.prepareMainLooper()
-
         val ht = HandlerThread("UiAutoThread").apply { start() }
         val uiAuto = createUiAutomation(ht.looper) ?: return
 
-        // Configure zero-delay event delivery
         try {
             val info = uiAuto.serviceInfo
             if (info != null) {
@@ -50,7 +48,6 @@ object ShizukuDaemon {
             }
         } catch (_: Throwable) { }
 
-        // Localhost control socket (port 40499) for instant rule/toggle sync & event streaming
         Executors.newSingleThreadExecutor().execute {
             try {
                 val server = ServerSocket(40499, 1, InetAddress.getByName("127.0.0.1"))
@@ -65,9 +62,7 @@ object ShizukuDaemon {
                             line == "OFF" -> engineEnabled = false
                             line!!.startsWith("TAP:") -> {
                                 val parts = line!!.removePrefix("TAP:").split(",")
-                                if (parts.size == 2) {
-                                    injectTap(parts[0].toFloat(), parts[1].toFloat())
-                                }
+                                if (parts.size == 2) injectTap(parts[0].toFloat(), parts[1].toFloat())
                             }
                         }
                     }
@@ -75,7 +70,6 @@ object ShizukuDaemon {
             } catch (_: Throwable) { }
         }
 
-        // Event-driven listener: fires in 0ms-2ms when screen changes
         uiAuto.setOnAccessibilityEventListener { event ->
             if (!engineEnabled) return@setOnAccessibilityEventListener
             val pkg = event.packageName?.toString() ?: return@setOnAccessibilityEventListener
@@ -93,52 +87,38 @@ object ShizukuDaemon {
                     lines.add(label)
                     if (acceptText == null && ACCEPT_REGEX.matches(label)) {
                         node.getBoundsInScreen(rect)
-                        if (!rect.isEmpty) {
-                            acceptText = label
-                        }
+                        if (!rect.isEmpty) acceptText = label
                     }
                 }
-                for (i in 0 until node.childCount) {
-                    walk(node.getChild(i))
-                }
+                for (i in 0 until node.childCount) walk(node.getChild(i))
             }
 
             walk(root)
             if (acceptText != null && lines.isNotEmpty()) {
-                val payload = "EVENT\t$pkg\t$acceptText\t${rect.centerX()}\t${rect.centerY()}\t${lines.joinToString("||")}"
-                outWriter?.println(payload)
+                val joined = lines.joinToString("||")
+                outWriter?.println("EVENT\t$pkg\t$acceptText\t${rect.centerX()}\t${rect.centerY()}\t$joined")
             }
         }
-
         Looper.loop()
     }
 
     private fun createUiAutomation(looper: Looper): UiAutomation? {
         return try {
-            val connClass = Class.forName("android.app.UiAutomationConnection")
-            val conn = connClass.getDeclaredConstructor().newInstance()
-            val iConnClass = Class.forName("android.app.IUiAutomationConnection")
-            val ctor = UiAutomation::class.java.getDeclaredConstructor(Looper::class.java, iConnClass)
+            val conn = Class.forName("android.app.UiAutomationConnection").getDeclaredConstructor().newInstance()
+            val iConn = Class.forName("android.app.IUiAutomationConnection")
+            val ctor = UiAutomation::class.java.getDeclaredConstructor(Looper::class.java, iConn)
             ctor.isAccessible = true
             val uiAuto = ctor.newInstance(looper, conn)
-            val connectMethod = UiAutomation::class.java.getDeclaredMethod("connect")
-            connectMethod.isAccessible = true
-            connectMethod.invoke(uiAuto)
+            UiAutomation::class.java.getDeclaredMethod("connect").apply { isAccessible = true }.invoke(uiAuto)
             uiAuto
-        } catch (_: Throwable) {
-            null
-        }
+        } catch (_: Throwable) { null }
     }
 
     private fun injectTap(x: Float, y: Float) {
         try {
             val now = SystemClock.uptimeMillis()
-            val down = MotionEvent.obtain(now, now, MotionEvent.ACTION_DOWN, x, y, 0).apply {
-                source = InputDevice.SOURCE_TOUCHSCREEN
-            }
-            val up = MotionEvent.obtain(now, now + 8L, MotionEvent.ACTION_UP, x, y, 0).apply {
-                source = InputDevice.SOURCE_TOUCHSCREEN
-            }
+            val down = MotionEvent.obtain(now, now, MotionEvent.ACTION_DOWN, x, y, 0).apply { source = InputDevice.SOURCE_TOUCHSCREEN }
+            val up = MotionEvent.obtain(now, now + 8L, MotionEvent.ACTION_UP, x, y, 0).apply { source = InputDevice.SOURCE_TOUCHSCREEN }
             val im = InputManager::class.java.getDeclaredMethod("getInstance").invoke(null) as InputManager
             val inject = InputManager::class.java.getMethod("injectInputEvent", InputEvent::class.java, Int::class.javaPrimitiveType)
             inject.invoke(im, down, 0)
