@@ -3,9 +3,6 @@ plugins {
     id("org.jetbrains.kotlin.android")
     id("com.google.devtools.ksp")
 }
-
-.toInt()
-
 android {
     namespace = "com.example.app404"
     compileSdk = 35
