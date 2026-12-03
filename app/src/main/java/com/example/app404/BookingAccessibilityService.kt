@@ -84,7 +84,7 @@ class BookingAccessibilityService : AccessibilityService() {
         if (UpdateManager.isExpiredLockout(this)) { disconnectNow(); return }
         val pkg = event.packageName?.toString() ?: return
         // Payment apps ignored cleanly without killing permission
-        if (pkg !in BOOKING_PACKAGES || !prefs.engineEnabled()) return
+        if (pkg == packageName || pkg !in BOOKING_PACKAGES || !prefs.engineEnabled()) return
 
         val root = rootInActiveWindow ?: return
         val t0 = System.nanoTime()
@@ -92,7 +92,7 @@ class BookingAccessibilityService : AccessibilityService() {
 
         val sig = "${booking.appName}_${booking.fare}_${booking.pickupKm}_${booking.tripKm}_${booking.dropPickup}"
         val now = System.currentTimeMillis()
-        if (sig == lastSignature && (now - lastSignatureTime) < 2500L) return
+        if (sig == lastSignature && (now - lastSignatureTime) < 6000L) return
         lastSignature = sig
         lastSignatureTime = now
 

@@ -2,11 +2,11 @@ package com.example.app404
 
 import android.view.LayoutInflater
 import android.view.ViewGroup
-import android.widget.TextView
 import androidx.recyclerview.widget.RecyclerView
 import com.example.app404.databinding.ItemBookingLogBinding
 import java.util.ArrayList
 import java.util.List
+import java.util.Locale
 
 class BookingLogAdapter : RecyclerView.Adapter<BookingLogAdapter.ViewHolder>() {
 
@@ -31,17 +31,30 @@ class BookingLogAdapter : RecyclerView.Adapter<BookingLogAdapter.ViewHolder>() {
 
     class ViewHolder(private val binding: ItemBookingLogBinding) : RecyclerView.ViewHolder(binding.root) {
         fun bind(entity: BookingLogEntity) {
+            val fareStr = String.format(Locale.US, "%.1f", entity.fare)
+            val pickStr = String.format(Locale.US, "%.1f", entity.pickupKm)
+            val tripStr = String.format(Locale.US, "%.1f", entity.tripKm)
+
             binding.tvAppName.text = entity.appName
-            binding.tvFare.text = "₹${entity.fare}"
-            binding.tvPickupKm.text = "${entity.pickupKm} km"
-            binding.tvTripKm.text = "${entity.tripKm} km"
+            binding.tvFare.text = "₹$fareStr"
+            binding.tvPickupKm.text = "Pickup: ${pickStr} km"
+            binding.tvTripKm.text = "  |  Trip: ${tripStr} km"
             binding.tvDropPickup.text = entity.dropPickup
-            binding.tvStatus.text = entity.status
+
+            val cleanStatus = when {
+                entity.reason.contains("Monitor", ignoreCase = true) -> "WATCH  "
+                entity.status.equals("ACCEPTED", ignoreCase = true) -> "ACCEPTED  "
+                else -> "DECLINED  "
+            }
+            binding.tvStatus.text = cleanStatus
             binding.tvStatus.setTextColor(
-                if (entity.status == "ACCEPTED") {
-                    itemView.context.resources.getColor(R.color.green_accept, null)
-                } else {
-                    itemView.context.resources.getColor(R.color.red_reject, null)
+                when {
+                    entity.status.equals("ACCEPTED", ignoreCase = true) ->
+                        itemView.context.resources.getColor(R.color.green_accept, null)
+                    entity.reason.contains("Monitor", ignoreCase = true) ->
+                        android.graphics.Color.parseColor("#38BDF8")
+                    else ->
+                        itemView.context.resources.getColor(R.color.red_reject, null)
                 }
             )
             binding.tvReason.text = entity.reason
