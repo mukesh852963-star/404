@@ -53,7 +53,7 @@ object ShizukuDaemon {
                     while (reader.readLine().also { line = it } != null) {
                         val cmd = line ?: continue
                         when {
-                            cmd == "ACTIVE", "ON" -> engineEnabled = true
+                            cmd == "ACTIVE" -> engineEnabled = true
                             cmd == "OFF" -> engineEnabled = false
                             cmd.startsWith("TAP:") -> {
                                 val p = cmd.removePrefix("TAP:").split(",")
