@@ -60,6 +60,12 @@ class RulesPrefs private constructor(private val sp: SharedPreferences) {
     fun setFixedMinKm(v: Float) = sp.edit().putFloat("fixed_min_km", v).apply()
 
     // Go-To & Multi-Route Areas
+        fun blockedAreasEnabled(): Boolean = sp.getBoolean("blocked_areas_enabled", true)
+    fun setBlockedAreasEnabled(v: Boolean) = sp.edit().putBoolean("blocked_areas_enabled", v).apply()
+
+    fun blockedPickupEnabled(): Boolean = sp.getBoolean("blocked_pickup_enabled", true)
+    fun setBlockedPickupEnabled(v: Boolean) = sp.edit().putBoolean("blocked_pickup_enabled", v).apply()
+
     fun goToEnabled(): Boolean = sp.getBoolean("goto_enabled", false)
     fun setGoToEnabled(v: Boolean) = sp.edit().putBoolean("goto_enabled", v).apply()
 

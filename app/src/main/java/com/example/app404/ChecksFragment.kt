@@ -32,9 +32,11 @@ class ChecksFragment : Fragment() {
         val prefs = RulesPrefs.create(context)
 
         if (prefs.serviceMode() == "active") {
-            binding.radioMode.check(R.id.rb_active)
+            binding.radioMode.visibility = View.GONE
+        binding.radioMode.check(R.id.rb_active)
         } else {
-            binding.radioMode.check(R.id.rb_monitor)
+            binding.radioMode.visibility = View.GONE
+        binding.radioMode.check(R.id.rb_monitor)
         }
 
         binding.radioMode.setOnCheckedChangeListener { _, checkedId ->

@@ -69,6 +69,69 @@ class StatusFragment : Fragment() {
             }
         }
 
+        
+        // Direct Monitor (WATCH) / Active (ON) Mode Selector on Main Screen
+        val modeContainer = android.widget.LinearLayout(context).apply {
+            orientation = android.widget.LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER
+            val lp = android.widget.LinearLayout.LayoutParams(
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+            lp.setMargins(0, 12, 0, 16)
+            layoutParams = lp
+        }
+        val btnWatchMode = android.widget.Button(context).apply {
+            text = "WATCH (Monitor)"
+            textSize = 13f
+            setTypeface(null, android.graphics.Typeface.BOLD)
+            layoutParams = android.widget.LinearLayout.LayoutParams(0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                rightMargin = 10
+            }
+        }
+        val btnActiveMode = android.widget.Button(context).apply {
+            text = "ON (Active)"
+            textSize = 13f
+            setTypeface(null, android.graphics.Typeface.BOLD)
+            layoutParams = android.widget.LinearLayout.LayoutParams(0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                leftMargin = 10
+            }
+        }
+        fun refreshModeButtons() {
+            val isActive = RulesPrefs.create(context).serviceMode().equals("active", ignoreCase = true)
+            btnWatchMode.background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(android.graphics.Color.parseColor(if (!isActive) "#0284C7" else "#1E293B"))
+                cornerRadius = 20f
+                setStroke(2, android.graphics.Color.parseColor(if (!isActive) "#38BDF8" else "#334155"))
+            }
+            btnWatchMode.setTextColor(android.graphics.Color.parseColor(if (!isActive) "#FFFFFF" else "#94A3B8"))
+
+            btnActiveMode.background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(android.graphics.Color.parseColor(if (isActive) "#00C853" else "#1E293B"))
+                cornerRadius = 20f
+                setStroke(2, android.graphics.Color.parseColor(if (isActive) "#69F0AE" else "#334155"))
+            }
+            btnActiveMode.setTextColor(android.graphics.Color.parseColor(if (isActive) "#FFFFFF" else "#94A3B8"))
+        }
+        btnWatchMode.setOnClickListener {
+            RulesPrefs.create(context).saveServiceMode("monitor")
+            refreshModeButtons()
+            updateStatus()
+        }
+        btnActiveMode.setOnClickListener {
+            RulesPrefs.create(context).saveServiceMode("active")
+            refreshModeButtons()
+            updateStatus()
+        }
+        modeContainer.addView(btnWatchMode)
+        modeContainer.addView(btnActiveMode)
+        val toggleParent = binding.btnToggleEngine.parent as? android.view.ViewGroup
+        val toggleIdx = toggleParent?.indexOfChild(binding.btnToggleEngine) ?: -1
+        if (toggleParent != null && toggleIdx >= 0) {
+            toggleParent.addView(modeContainer, toggleIdx)
+        }
+        refreshModeButtons()
+
         binding.btnToggleEngine.setOnClickListener {
             val prefs = RulesPrefs.create(context)
             val currentlyOn = prefs.engineEnabled() && isAccessibilityEnabled(context)

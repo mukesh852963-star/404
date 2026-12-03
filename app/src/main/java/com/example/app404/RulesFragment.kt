@@ -215,29 +215,49 @@ class RulesFragment : Fragment() {
             return slider
         }
 
-        fun addAreaManager(parent: LinearLayout, title: String, hintText: String, initialRaw: String): MutableList<AreaRuleItem> {
+        // Collapsible Area Section with independent ON/OFF switch + View More / Hide arrow
+        fun addCollapsibleAreaSection(
+            parent: LinearLayout,
+            title: String,
+            hintText: String,
+            initiallyEnabled: Boolean,
+            initialRaw: String
+        ): Pair<SwitchMaterial, MutableList<AreaRuleItem>> {
             val items = loadAreaItems(initialRaw)
+            var isExpanded = false
+
             val box = LinearLayout(ctx).apply {
                 orientation = LinearLayout.VERTICAL
-                setPadding(20, 16, 20, 16)
+                setPadding(22, 18, 22, 18)
                 background = GradientDrawable().apply {
-                    setColor(Color.parseColor("#0B1220"))
-                    cornerRadius = 20f
-                    setStroke(2, Color.parseColor("#334155"))
+                    setColor(Color.parseColor(if (initiallyEnabled) "#112236" else "#0A0F1A"))
+                    cornerRadius = 22f
+                    setStroke(2, Color.parseColor(if (initiallyEnabled) "#0EA5E9" else "#1E293B"))
                 }
                 layoutParams = LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT
-                ).apply { topMargin = 10; bottomMargin = 12 }
+                ).apply { topMargin = 8; bottomMargin = 14 }
+            }
+
+            val topHeader = LinearLayout(ctx).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(0, 0, 0, 10)
             }
             val lbl = TextView(ctx).apply {
                 text = title
-                setTextColor(Color.parseColor("#93C5FD"))
-                textSize = 13f
+                setTextColor(Color.parseColor(if (initiallyEnabled) "#38BDF8" else "#64748B"))
+                textSize = 14f
                 setTypeface(null, Typeface.BOLD)
-                setPadding(0, 0, 0, 10)
+                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
             }
-            box.addView(lbl)
+            val swSection = SwitchMaterial(ctx).apply {
+                isChecked = initiallyEnabled
+            }
+            topHeader.addView(lbl)
+            topHeader.addView(swSection)
+            box.addView(topHeader)
 
             val inputRow = LinearLayout(ctx).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -251,14 +271,14 @@ class RulesFragment : Fragment() {
                 isSingleLine = true
                 setPadding(20, 14, 20, 14)
                 background = GradientDrawable().apply {
-                    setColor(Color.parseColor("#111C30"))
+                    setColor(Color.parseColor("#0D1526"))
                     cornerRadius = 14f
                     setStroke(2, Color.parseColor("#475569"))
                 }
                 layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = 12 }
             }
             val btnAdd = Button(ctx).apply {
-                text = "+ Add"
+                text = "+ ADD"
                 setTextColor(Color.WHITE)
                 textSize = 12.5f
                 setTypeface(null, Typeface.BOLD)
@@ -271,11 +291,28 @@ class RulesFragment : Fragment() {
             inputRow.addView(btnAdd)
             box.addView(inputRow)
 
+            // Corner/Header Expand-Collapse Arrow Bar ("View More ▼" / "Hide ▲")
+            val toggleArrowBar = TextView(ctx).apply {
+                setTextColor(Color.parseColor("#93C5FD"))
+                textSize = 12.5f
+                setTypeface(null, Typeface.BOLD)
+                gravity = Gravity.END
+                setPadding(8, 12, 8, 4)
+            }
+            box.addView(toggleArrowBar)
+
             val listContainer = LinearLayout(ctx).apply {
                 orientation = LinearLayout.VERTICAL
-                setPadding(0, 10, 0, 0)
+                visibility = View.GONE
             }
             box.addView(listContainer)
+
+            fun updateArrowLabel() {
+                val activeCount = items.count { it.enabled }
+                val arrow = if (isExpanded) "▲ Hide" else "▼ View More"
+                toggleArrowBar.text = "Areas: $activeCount/${items.size} ON   $arrow"
+                listContainer.visibility = if (isExpanded && items.isNotEmpty()) View.VISIBLE else View.GONE
+            }
 
             fun renderList() {
                 listContainer.removeAllViews()
@@ -301,7 +338,7 @@ class RulesFragment : Fragment() {
                         textSize = 13f
                         layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
                     }
-                    val sw = SwitchMaterial(ctx).apply {
+                    val swItem = SwitchMaterial(ctx).apply {
                         isChecked = item.enabled
                         setOnCheckedChangeListener { _, checked ->
                             item.enabled = checked
@@ -320,10 +357,25 @@ class RulesFragment : Fragment() {
                         }
                     }
                     itemRow.addView(nameTv)
-                    itemRow.addView(sw)
+                    itemRow.addView(swItem)
                     itemRow.addView(delBtn)
                     listContainer.addView(itemRow)
                 }
+                updateArrowLabel()
+            }
+
+            toggleArrowBar.setOnClickListener {
+                isExpanded = !isExpanded
+                updateArrowLabel()
+            }
+
+            swSection.setOnCheckedChangeListener { _, checked ->
+                box.background = GradientDrawable().apply {
+                    setColor(Color.parseColor(if (checked) "#112236" else "#0A0F1A"))
+                    cornerRadius = 22f
+                    setStroke(2, Color.parseColor(if (checked) "#0EA5E9" else "#1E293B"))
+                }
+                lbl.setTextColor(Color.parseColor(if (checked) "#38BDF8" else "#64748B"))
             }
 
             btnAdd.setOnClickListener {
@@ -335,13 +387,14 @@ class RulesFragment : Fragment() {
                         }
                     }
                     et.setText("")
+                    isExpanded = true
                     renderList()
                 }
             }
 
             renderList()
             parent.addView(box)
-            return items
+            return Pair(swSection, items)
         }
 
         // 1. Booking Type Filter
@@ -359,7 +412,7 @@ class RulesFragment : Fragment() {
         slMaxPickup.isEnabled = prefs.pickupActive()
         swPickupActive.setOnCheckedChangeListener { _, checked -> slMaxPickup.isEnabled = checked }
 
-        // 3. Earning & Per-Km Rate
+        // 3. Earning & Per-Km Rate (Fixed Minimum Km Match Base removed)
         val cardEarn = sectionCard("3. Earning & Per-Km Rate", prefs.earningFilterEnabled())
         val swEarning = addToggle(cardEarn, "Earning Filter ON/OFF", prefs.earningFilterEnabled()) {}
         val earningBox = LinearLayout(ctx).apply {
@@ -374,16 +427,30 @@ class RulesFragment : Fragment() {
             styleCard(cardEarn, checked)
         }
         val slMinRate = addSliderWithInput(cardEarn, "Minimum Per Km Rate", "₹/km", 0f, 50f, 0.5f, prefs.minPerKmRate())
-        val slFixedMinKm = addSliderWithInput(cardEarn, "Fixed Minimum Km Match Base", "km", 0f, 25f, 0.5f, prefs.fixedMinKm())
 
-        // 4. Go-To & Route Control with per-area ON/OFF switches
-        val cardGoTo = sectionCard("4. Go-To & Route Control", prefs.goToEnabled())
-        val swGoTo = addToggle(cardGoTo, "Go-To Mode (Slide ON/OFF)", prefs.goToEnabled()) {}
-        swGoTo.setOnCheckedChangeListener { _, checked -> styleCard(cardGoTo, checked) }
-        val dropItems = addAreaManager(cardGoTo, "कहाँ जाना है (Allowed Drop Areas)", "e.g. Sector 62, Noida", prefs.allowedDropAreas())
-        val blockedItems = addAreaManager(cardGoTo, "कहाँ नहीं जाना है (Blocked Areas)", "e.g. Ghaziabad, Old Delhi", prefs.blockedAreas())
-        val pickupItems = addAreaManager(cardGoTo, "कहाँ से पिकअप करना है (Allowed Pickup Areas)", "e.g. Sector 18, Botanical", prefs.allowedPickupAreas())
-        val multiRouteItems = addAreaManager(cardGoTo, "Multiple Routes (कई रूट)", "e.g. Pari Chowk, Expressway", prefs.multipleRoutes())
+        // 4. Area & Go-To Control (Each has its own ON/OFF switch + View More/Hide arrow)
+        val cardAreas = sectionCard("4. Area & Go-To Control", true)
+        val (swGoTo, dropItems) = addCollapsibleAreaSection(
+            cardAreas,
+            "Go-To Mode — कहाँ जाना है (Allowed Drop)",
+            "e.g. Sector 62, Noida",
+            prefs.goToEnabled(),
+            prefs.allowedDropAreas()
+        )
+        val (swBlockedDrop, blockedItems) = addCollapsibleAreaSection(
+            cardAreas,
+            "कहाँ नहीं जाना है (Blocked Drop Areas)",
+            "e.g. Ghaziabad, Old Delhi",
+            prefs.blockedAreasEnabled(),
+            prefs.blockedAreas()
+        )
+        val (swBlockedPickup, blockedPickupItems) = addCollapsibleAreaSection(
+            cardAreas,
+            "कहाँ से पिकअप नहीं करना है (Blocked Pickup)",
+            "e.g. Anand Vihar, Kaushambi",
+            prefs.blockedPickupEnabled(),
+            prefs.allowedPickupAreas()
+        )
 
         // 5. Floating Bubble, Voice & Screen
         val cardControls = sectionCard("5. Floating Bubble, Voice & Screen", true)
@@ -443,13 +510,13 @@ class RulesFragment : Fragment() {
                 prefs.setMinFare(slMinFare.value)
                 prefs.setMaxFare(slMaxFare.value)
                 prefs.setMinPerKmRate(slMinRate.value)
-                prefs.setFixedMinKm(slFixedMinKm.value)
 
                 prefs.setGoToEnabled(swGoTo.isChecked)
                 prefs.setAllowedDropAreas(serializeAreaItems(dropItems))
+                prefs.setBlockedAreasEnabled(swBlockedDrop.isChecked)
                 prefs.setBlockedAreas(serializeAreaItems(blockedItems))
-                prefs.setAllowedPickupAreas(serializeAreaItems(pickupItems))
-                prefs.setMultipleRoutes(serializeAreaItems(multiRouteItems))
+                prefs.setBlockedPickupEnabled(swBlockedPickup.isChecked)
+                prefs.setAllowedPickupAreas(serializeAreaItems(blockedPickupItems))
 
                 prefs.setFloatingBubbleEnabled(swBubble.isChecked)
                 prefs.setSpeakOnAccept(swSpeak.isChecked)

@@ -26,8 +26,8 @@ class RuleEngine(private val prefs: RulesPrefs) {
             return "Extra trip ride disabled"
         }
 
-        // 2. Travel Distance (Min & Max Km) + Fixed Min Km Base
-        val minKm = maxOf(prefs.minTripKm(), prefs.fixedMinKm())
+        // 2. Travel Distance (Min & Max Km only)
+        val minKm = prefs.minTripKm()
         val maxKm = prefs.maxTripKm()
         if (booking.tripKm > 0.0) {
             if (booking.tripKm < minKm) return "Trip ${fmt(booking.tripKm)}km < Min ${fmt(minKm)}km"
@@ -53,24 +53,29 @@ class RuleEngine(private val prefs: RulesPrefs) {
             if (rate < minRate) return "Rate ₹${fmt(rate)}/km < ₹${fmt(minRate)}/km"
         }
 
-        // 6. Blocked Areas Check (only enabled items)
         val addrLower = booking.dropPickup.lowercase()
-        val blocked = parseActiveList(prefs.blockedAreas())
-        for (b in blocked) {
-            if (addrLower.contains(b)) return "Blocked area: $b"
+
+        // 6. Blocked Areas Check (only when switch is ON)
+        if (prefs.blockedAreasEnabled()) {
+            val blocked = parseActiveList(prefs.blockedAreas())
+            for (b in blocked) {
+                if (addrLower.contains(b)) return "Blocked area: $b"
+            }
         }
 
-        // 7. Allowed Pickup Areas Check (only enabled items)
-        val allowedPickups = parseActiveList(prefs.allowedPickupAreas())
-        if (allowedPickups.isNotEmpty() && allowedPickups.none { addrLower.contains(it) }) {
-            return "Pickup outside allowed areas"
+        // 7. Blocked Pickup Areas Check (only when switch is ON)
+        if (prefs.blockedPickupEnabled()) {
+            val blockedPickups = parseActiveList(prefs.allowedPickupAreas())
+            for (bp in blockedPickups) {
+                if (addrLower.contains(bp)) return "Blocked pickup area: $bp"
+            }
         }
 
-        // 8. Go-To Mode & Multiple Routes Check (only enabled items)
+        // 8. Go-To Mode (Strictly Allowed Drop Areas when switch is ON)
         if (prefs.goToEnabled()) {
-            val targets = parseActiveList(prefs.allowedDropAreas()) + parseActiveList(prefs.multipleRoutes())
+            val targets = parseActiveList(prefs.allowedDropAreas())
             if (targets.isNotEmpty() && targets.none { addrLower.contains(it) }) {
-                return "Not matching Go-To / Multiple Routes"
+                return "Outside Go-To drop areas"
             }
         }
 
