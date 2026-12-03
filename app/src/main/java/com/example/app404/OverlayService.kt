@@ -30,6 +30,7 @@ class OverlayService : Service() {
     private var windowManager: WindowManager? = null
     private var overlayView: View? = null
     private val prefs by lazy { RulesPrefs.create(this) }
+    private val shizukuEngine by lazy { ShizukuEngine(this) }
     private val handler = Handler(Looper.getMainLooper())
 
     private val refreshRunnable = object : Runnable {
@@ -44,6 +45,7 @@ class OverlayService : Service() {
         startForegroundServiceWithNotification()
         if (Settings.canDrawOverlays(this)) {
             createOverlay()
+            shizukuEngine.start()
             handler.post(refreshRunnable)
         } else {
             stopSelf()
@@ -121,7 +123,9 @@ class OverlayService : Service() {
     }
 
     private fun handleBubbleTap() {
-        if (!isAccessibilityGranted()) {
+        val permOk = isAccessibilityGranted() || ShizukuEngine.isShizukuReady() || ShizukuEngine.isShizukuReady()
+        if (!permOk) {
+            ShizukuEngine.requestPermissionIfNeeded()
             Toast.makeText(this, "Accessibility permission grant karein", Toast.LENGTH_SHORT).show()
             val intent = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -140,7 +144,7 @@ class OverlayService : Service() {
     private fun updateOverlayState() {
         val view = overlayView ?: return
         val tv = view.findViewById<TextView>(R.id.tv_overlay_state) ?: return
-        val permOk = isAccessibilityGranted()
+        val permOk = isAccessibilityGranted() || ShizukuEngine.isShizukuReady()
         val engineOn = prefs.engineEnabled()
 
         when {
@@ -207,6 +211,7 @@ class OverlayService : Service() {
 
     override fun onDestroy() {
         super.onDestroy()
+        shizukuEngine.stop()
         handler.removeCallbacks(refreshRunnable)
         overlayView?.let {
             try {

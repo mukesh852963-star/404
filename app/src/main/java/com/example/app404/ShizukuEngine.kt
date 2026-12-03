@@ -56,7 +56,7 @@ class ShizukuEngine(private val context: Context) {
     private fun launchDaemonOnce() {
         try {
             val cmd = "CLASSPATH=${context.packageCodePath} app_process /system/bin com.example.app404.ShizukuDaemon >/dev/null 2>&1 &"
-            val m = Shizuku::class.java.getDeclaredMethod("newProcess", Array<String>::class.java, Array<String>::class.java, String::class.java).apply { isAccessible = true }
+            val m = Shizuku::class.java.getDeclaredMethod("newProcess", Array<String>::class.java, Array<String>::class.java, String::class.java); m.isAccessible = true
             (m.invoke(null, arrayOf("sh", "-c", cmd), null, null) as Process).waitFor()
         } catch (_: Throwable) { }
     }

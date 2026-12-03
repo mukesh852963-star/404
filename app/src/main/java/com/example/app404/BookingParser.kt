@@ -19,6 +19,35 @@ class BookingParser {
         private val IGNORE_BUTTONS = listOf("go online", "offline")
     }
 
+    fun parseLines(packageName: String, lines: List<String>, explicitAcceptText: String? = null): ParsedBooking? {
+        if (lines.isEmpty()) return null
+        val displayText = lines.joinToString(" | ")
+        val acceptText = explicitAcceptText ?: lines.firstOrNull { line ->
+            val lower = line.trim().lowercase()
+            lower.isNotEmpty() && IGNORE_BUTTONS.none { lower.contains(it) } &&
+                ACCEPT_BUTTONS.any { lower == it || lower.startsWith("$it ") || lower.endsWith(" $it") }
+        }
+        val fare = extractFare(displayText)
+        val distancesKm = extractAllDistancesKm(lines)
+        val pickupKm = extractPickupKm(lines, distancesKm)
+        val tripKm = extractTripKm(lines, distancesKm)
+
+        if (acceptText == null || (fare == null && pickupKm == 0.0 && tripKm == 0.0)) {
+            return null
+        }
+        val dropPickup = extractAddresses(lines)
+        return ParsedBooking(
+            appName = appDisplayName(packageName),
+            bookingType = detectBookingType(displayText),
+            fare = fare,
+            pickupKm = pickupKm,
+            tripKm = tripKm,
+            dropPickup = dropPickup,
+            acceptButtonText = acceptText,
+            confidence = if (fare != null && (pickupKm > 0 || tripKm > 0)) 1.0f else 0.7f
+        )
+    }
+
     fun parse(root: AccessibilityNodeInfo?): ParsedBooking? {
         if (root == null) return null
         val packageName = root.packageName?.toString() ?: return null
