@@ -21,6 +21,56 @@ class BookingParser {
         private val IGNORE_BUTTONS = listOf("go online", "offline")
     }
 
+
+    fun parseLines(packageName: String, lines: List<String>, explicitAcceptText: String? = null): ParsedBooking? {
+        if (lines.isEmpty()) return null
+        val pkg = packageName.lowercase()
+        if (pkg == "com.example.app404") return null
+        val targets = when {
+            pkg.contains("uber") -> UBER_ACCEPT
+            pkg.contains("rapido") -> RAPIDO_ACCEPT
+            pkg.contains("porter") -> PORTER_ACCEPT
+            else -> return null
+        }
+        val acceptText = explicitAcceptText ?: lines.firstOrNull { line ->
+            val lower = line.trim().lowercase()
+            lower.isNotEmpty() && IGNORE_BUTTONS.none { lower.contains(it) } &&
+                targets.any { lower == it || lower.startsWith("$it ") || lower.endsWith(" $it") }
+        } ?: return null
+
+        val joined = lines.joinToString(" | ")
+        val fare = extractFare(joined)
+        val allKm = extractAllDistancesKm(lines)
+        val pickupKm = allKm.getOrElse(0) { 0.0 }
+        val tripKm = allKm.getOrElse(1) { 0.0 }
+        if (fare == null && pickupKm == 0.0 && tripKm == 0.0) return null
+
+        val addrs = lines.map { it.trim() }.filter { line ->
+            line.length in 6..120 && !line.startsWith("₹") &&
+                !line.matches(Regex("""^[0-9.\s]+(km|kms|m|min|mins)$""", RegexOption.IGNORE_CASE))
+        }.distinct()
+
+        return ParsedBooking(
+            appName = when {
+                pkg.contains("uber") -> "Uber"
+                pkg.contains("rapido") -> "Rapido"
+                pkg.contains("porter") -> "Porter"
+                else -> packageName
+            },
+            bookingType = detectBookingType(joined),
+            fare = fare,
+            pickupKm = pickupKm,
+            tripKm = tripKm,
+            dropPickup = when {
+                addrs.size >= 2 -> "Pickup: ${addrs[0]}\nDrop: ${addrs[1]}"
+                addrs.size == 1 -> "Location: ${addrs[0]}"
+                else -> "Ride Card"
+            },
+            acceptButtonText = acceptText,
+            confidence = 1.0f
+        )
+    }
+
     fun parse(root: AccessibilityNodeInfo?): ParsedBooking? {
         if (root == null) return null
         val pkg = root.packageName?.toString()?.lowercase() ?: return null
