@@ -439,8 +439,7 @@ class RulesFragment : Fragment() {
             orientation = LinearLayout.VERTICAL
             visibility = if (prefs.allowExtraTip()) View.VISIBLE else View.GONE
         }
-        val etMinTip = makeTipInputRow(tipBox, "Minimum Extra Tip (₹)", prefs.minExtraTip())
-        val etMaxTip = makeTipInputRow(tipBox, "Maximum Extra Tip (₹)", prefs.maxExtraTip())
+        val etMinTip = makeTipInputRow(tipBox, "Minimum Extra Tip (₹ 0 - 500)", prefs.minExtraTip())
         cardTypes.addView(tipBox)
         swExtraTip.setOnCheckedChangeListener { _, checked ->
             tipBox.visibility = if (checked) View.VISIBLE else View.GONE
@@ -544,10 +543,8 @@ class RulesFragment : Fragment() {
                 prefs.setAllowUnlabeled(swUnlabeled.isChecked)
                 prefs.setAllowExtraTrip(swExtraTrip.isChecked)
                 prefs.setAllowExtraTip(swExtraTip.isChecked)
-                val minT = etMinTip.text.toString().trim().toFloatOrNull() ?: 0f
-                val maxT = etMaxTip.text.toString().trim().toFloatOrNull() ?: 500f
+                val minT = (etMinTip.text.toString().trim().toFloatOrNull() ?: 0f).coerceIn(0f, 500f)
                 prefs.setMinExtraTip(minT)
-                prefs.setMaxExtraTip(if (maxT >= minT) maxT else minT)
 
                 prefs.setMinTripKm(slMinTrip.value)
                 prefs.setMaxTripKm(slMaxTrip.value)

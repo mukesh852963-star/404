@@ -14,7 +14,6 @@ class RuleEngine(private val prefs: RulesPrefs) {
         if (booking.extraTip > 0.0) {
             if (!prefs.allowExtraTip()) return "Extra Tip / Surcharge ride disabled"
             if (booking.extraTip < prefs.minExtraTip()) return "Extra Tip ₹${fmt(booking.extraTip)} < Min ₹${fmt(prefs.minExtraTip())}"
-            if (booking.extraTip > prefs.maxExtraTip()) return "Extra Tip ₹${fmt(booking.extraTip)} > Max ₹${fmt(prefs.maxExtraTip())}"
         }
         if (booking.tripKm > 0.0) {
             if (booking.tripKm < prefs.minTripKm()) return "Trip ${fmt(booking.tripKm)}km < Min ${fmt(prefs.minTripKm())}km"

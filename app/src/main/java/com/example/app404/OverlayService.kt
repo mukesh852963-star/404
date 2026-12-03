@@ -87,12 +87,12 @@ class OverlayService : Service() {
                 WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
             else
                 WindowManager.LayoutParams.TYPE_PHONE,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
             PixelFormat.TRANSLUCENT
         )
         params.gravity = Gravity.TOP or Gravity.START
-        params.x = 30
-        params.y = 320
+        params.x = (resources.displayMetrics.widthPixels * 0.02f).toInt()
+        params.y = (resources.displayMetrics.heightPixels * 0.18f).toInt()
         windowManager?.addView(view, params)
 
         setupDragAndTap(view, params)
@@ -117,8 +117,17 @@ class OverlayService : Service() {
                     true
                 }
                 MotionEvent.ACTION_MOVE -> {
-                    params.x = initialX + (event.rawX - initialTouchX).toInt()
-                    params.y = initialY + (event.rawY - initialTouchY).toInt()
+                    val dm = resources.displayMetrics
+                    val sw = dm.widthPixels
+                    val sh = dm.heightPixels
+                    val vw = if (view.width > 0) view.width else (56 * dm.density).toInt()
+                    val vh = if (view.height > 0) view.height else (56 * dm.density).toInt()
+                    val minX = (sw * 0.02f).toInt()
+                    val maxX = (sw - vw - (sw * 0.02f).toInt()).coerceAtLeast(minX)
+                    val minY = (sh * 0.05f).toInt()
+                    val maxY = (sh - vh - (sh * 0.05f).toInt()).coerceAtLeast(minY)
+                    params.x = (initialX + (event.rawX - initialTouchX).toInt()).coerceIn(minX, maxX)
+                    params.y = (initialY + (event.rawY - initialTouchY).toInt()).coerceIn(minY, maxY)
                     try {
                         windowManager?.updateViewLayout(view, params)
                     } catch (_: Exception) { }
