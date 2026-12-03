@@ -54,7 +54,7 @@ class BookingAccessibilityService : AccessibilityService() {
     private val prefs by lazy { RulesPrefs.create(this) }
     private val parser by lazy { BookingParser() }
     private val ruleEngine by lazy { RuleEngine(prefs) }
-    private val dao by lazy { AppDatabase.getInstance(this).bookingLogDao() }
+    private val dao by lazy { AppDatabase.getInstance(this).bookingDao() }
 
     private var tts: TextToSpeech? = null
     private var wakeLock: PowerManager.WakeLock? = null
@@ -167,7 +167,18 @@ class BookingAccessibilityService : AccessibilityService() {
     private fun saveLog(booking: ParsedBooking, accepted: Boolean, reason: String) {
         serviceScope.launch {
             try {
-                dao.insert(BookingLogEntity(0, System.currentTimeMillis(), booking.appName, booking.bookingType, booking.fare ?: 0.0, booking.pickupKm, booking.tripKm, booking.dropPickup, accepted, reason))
+                dao.insert(
+                    BookingLogEntity(
+                        appName = booking.appName,
+                        fare = booking.fare ?: 0.0,
+                        pickupKm = booking.pickupKm,
+                        tripKm = booking.tripKm,
+                        dropPickup = booking.dropPickup,
+                        status = if (accepted) "ACCEPTED" else "SKIPPED",
+                        reason = reason,
+                        timestamp = System.currentTimeMillis()
+                    )
+                )
             } catch (_: Throwable) { }
         }
     }
