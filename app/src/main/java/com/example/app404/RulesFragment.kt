@@ -181,14 +181,14 @@ class RulesFragment : Fragment() {
                 stepSize = step
                 value = initial.coerceIn(minVal, maxVal)
                 addOnChangeListener { _, value, _ ->
-                    valuePill.text = "${String.format(Locale.US, "%.1f", value)} $unit"
+                    valuePill.text = "${fmtVal(value)} $unit"
                 }
             }
 
             valuePill.setOnClickListener {
                 val input = EditText(ctx).apply {
                     inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
-                    setText(String.format(Locale.US, "%.1f", slider.value))
+                    setText(fmtVal(slider.value))
                     setSelection(text.length)
                 }
                 AlertDialog.Builder(ctx)
@@ -203,7 +203,7 @@ class RulesFragment : Fragment() {
                                 (minVal + steps * step).coerceIn(minVal, maxVal)
                             } else clamped
                             slider.value = snapped
-                            valuePill.text = "${String.format(Locale.US, "%.1f", snapped)} $unit"
+                            valuePill.text = "${fmtVal(snapped)} $unit"
                         }
                     }
                     .setNegativeButton("Cancel", null)
@@ -405,10 +405,10 @@ class RulesFragment : Fragment() {
 
         // 2. Travel & Pickup Distance
         val cardDist = sectionCard("2. Travel & Pickup Distance", true)
-        val slMinTrip = addSliderWithInput(cardDist, "Minimum Travel Distance", "km", 0f, 30f, 0.5f, prefs.minTripKm())
-        val slMaxTrip = addSliderWithInput(cardDist, "Maximum Travel Distance", "km", 1f, 80f, 0.5f, prefs.maxTripKm())
+        val slMinTrip = addSliderWithInput(cardDist, "Minimum Travel Distance", "km", 0f, 100f, 0.1f, prefs.minTripKm())
+        val slMaxTrip = addSliderWithInput(cardDist, "Maximum Travel Distance", "km", 0f, 100f, 0.1f, prefs.maxTripKm())
         val swPickupActive = addToggle(cardDist, "Trip Pickup Distance Active", prefs.pickupActive()) {}
-        val slMaxPickup = addSliderWithInput(cardDist, "Max Pickup Distance", "km", 0.5f, 15f, 0.5f, prefs.maxPickupKm())
+        val slMaxPickup = addSliderWithInput(cardDist, "Max Pickup Distance", "km", 0.1f, 20f, 0.1f, prefs.maxPickupKm())
         slMaxPickup.isEnabled = prefs.pickupActive()
         swPickupActive.setOnCheckedChangeListener { _, checked -> slMaxPickup.isEnabled = checked }
 
@@ -419,8 +419,8 @@ class RulesFragment : Fragment() {
             orientation = LinearLayout.VERTICAL
             visibility = if (prefs.earningFilterEnabled()) View.VISIBLE else View.GONE
         }
-        val slMinFare = addSliderWithInput(earningBox, "Minimum Fare", "₹", 10f, 500f, 5f, prefs.minFare())
-        val slMaxFare = addSliderWithInput(earningBox, "Maximum Fare", "₹", 50f, 5000f, 25f, prefs.maxFare())
+        val slMinFare = addSliderWithInput(earningBox, "Minimum Fare", "₹", 50f, 1000f, 1f, prefs.minFare().coerceIn(50f, 1000f))
+        val slMaxFare = addSliderWithInput(earningBox, "Maximum Fare", "₹", 50f, 1000f, 1f, prefs.maxFare().coerceIn(50f, 1000f))
         cardEarn.addView(earningBox)
         swEarning.setOnCheckedChangeListener { _, checked ->
             earningBox.visibility = if (checked) View.VISIBLE else View.GONE

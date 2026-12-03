@@ -30,10 +30,10 @@ class RulesPrefs private constructor(private val sp: SharedPreferences) {
     fun setAllowExtraTrip(v: Boolean) = sp.edit().putBoolean("allow_extra_trip", v).apply()
 
     // Travel & Pickup Distance
-    fun minTripKm(): Float = sp.getFloat("min_trip_km", 1.0f)
+    fun minTripKm(): Float = sp.getFloat("min_trip_km", 0.0f)
     fun setMinTripKm(v: Float) = sp.edit().putFloat("min_trip_km", v).apply()
 
-    fun maxTripKm(): Float = sp.getFloat("max_trip_km", 35.0f)
+    fun maxTripKm(): Float = sp.getFloat("max_trip_km", 100.0f)
     fun setMaxTripKm(v: Float) = sp.edit().putFloat("max_trip_km", v).apply()
 
     fun pickupActive(): Boolean = sp.getBoolean("pickup_active", true)
@@ -46,10 +46,10 @@ class RulesPrefs private constructor(private val sp: SharedPreferences) {
     fun earningFilterEnabled(): Boolean = sp.getBoolean("earning_filter_enabled", true)
     fun setEarningFilterEnabled(v: Boolean) = sp.edit().putBoolean("earning_filter_enabled", v).apply()
 
-    fun minFare(): Float = sp.getFloat("min_fare", 40.0f)
+    fun minFare(): Float = sp.getFloat("min_fare", 50.0f).coerceAtLeast(50.0f)
     fun setMinFare(v: Float) = sp.edit().putFloat("min_fare", v).apply()
 
-    fun maxFare(): Float = sp.getFloat("max_fare", 1500.0f)
+    fun maxFare(): Float = sp.getFloat("max_fare", 1000.0f).coerceAtMost(1000.0f)
     fun setMaxFare(v: Float) = sp.edit().putFloat("max_fare", v).apply()
 
     // Per Km Rate (Per Hour removed) & Fixed Minimum Km Base
@@ -94,13 +94,13 @@ class RulesPrefs private constructor(private val sp: SharedPreferences) {
             .putBoolean("allow_post_server", true)
             .putBoolean("allow_unlabeled", true)
             .putBoolean("allow_extra_trip", true)
-            .putFloat("min_trip_km", 1.0f)
-            .putFloat("max_trip_km", 35.0f)
+            .putFloat("min_trip_km", 0.0f)
+            .putFloat("max_trip_km", 100.0f)
             .putBoolean("pickup_active", true)
             .putFloat("max_pickup_km", 4.0f)
             .putBoolean("earning_filter_enabled", true)
-            .putFloat("min_fare", 40.0f)
-            .putFloat("max_fare", 1500.0f)
+            .putFloat("min_fare", 50.0f)
+            .putFloat("max_fare", 1000.0f)
             .putFloat("min_per_km_rate", 10.0f)
             .putFloat("fixed_min_km", 2.0f)
             .putBoolean("goto_enabled", false)
