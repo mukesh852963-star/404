@@ -5,8 +5,17 @@ import android.content.Context
 class RulesPrefs(context: Context) {
     private val sp = context.getSharedPreferences("rules_prefs_v2", Context.MODE_PRIVATE)
 
+    companion object {
+        fun create(context: Context): RulesPrefs = RulesPrefs(context)
+    }
+
     fun engineEnabled(): Boolean = sp.getBoolean("engine_enabled", false)
     fun setEngineEnabled(v: Boolean) = sp.edit().putBoolean("engine_enabled", v).apply()
+    fun saveEngineEnabled(v: Boolean) = setEngineEnabled(v)
+
+    fun serviceMode(): String = sp.getString("service_mode", "accessibility") ?: "accessibility"
+    fun setServiceMode(v: String) = sp.edit().putString("service_mode", v).apply()
+    fun saveServiceMode(v: String) = setServiceMode(v)
 
     fun allowPostServer(): Boolean = sp.getBoolean("boost_service", true)
     fun setAllowPostServer(v: Boolean) = sp.edit().putBoolean("boost_service", v).apply()
@@ -52,6 +61,9 @@ class RulesPrefs(context: Context) {
 
     fun goToEnabled(): Boolean = sp.getBoolean("goto_enabled", false)
     fun setGoToEnabled(v: Boolean) = sp.edit().putBoolean("goto_enabled", v).apply()
+
+    fun goToAutoOff(): Boolean = sp.getBoolean("goto_auto_off", false)
+    fun setGoToAutoOff(v: Boolean) = sp.edit().putBoolean("goto_auto_off", v).apply()
 
     fun allowedDropAreas(): String = sp.getString("allowed_drop_areas", "") ?: ""
     fun setAllowedDropAreas(v: String) = sp.edit().putString("allowed_drop_areas", v).apply()

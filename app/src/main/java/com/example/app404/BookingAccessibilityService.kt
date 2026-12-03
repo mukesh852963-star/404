@@ -81,7 +81,7 @@ class BookingAccessibilityService : AccessibilityService() {
 
     private var tts: TextToSpeech? = null
 
-    private fun speakAcceptedRide(booking: ParsedBooking) {
+    private fun announceAcceptedRide(booking: ParsedBooking) {
         if (!prefs.speakOnAccept()) return
         val farePart = booking.fare?.let { "Total fare ${it.toInt()} rupees." } ?: "Unlabeled fare."
         val pickupPart = if (booking.pickupKm > 0.0) "Pickup ${booking.pickupKm} kilometer." else ""
