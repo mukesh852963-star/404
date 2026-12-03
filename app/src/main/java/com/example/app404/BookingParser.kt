@@ -17,10 +17,9 @@ class BookingParser {
     companion object {
         private val UBER_ACCEPT = listOf("match", "accept", "accept ride", "confirm")
         private val RAPIDO_ACCEPT = listOf("accept", "accept ride", "confirm", "take ride")
-        private val PORTER_ACCEPT = listOf("accept", "accept order", "confirm booking", "confirm")
-        private val IGNORE_BUTTONS = listOf("go online", "offline")
+        private val OLA_ACCEPT = listOf("accept", "accept ride", "confirm", "confirm booking", "accept booking")
+        private val IGNORE_BUTTONS = listOf("go online", "offline", "on duty", "off duty")
     }
-
 
     fun parseLines(packageName: String, lines: List<String>, explicitAcceptText: String? = null): ParsedBooking? {
         if (lines.isEmpty()) return null
@@ -29,7 +28,7 @@ class BookingParser {
         val targets = when {
             pkg.contains("uber") -> UBER_ACCEPT
             pkg.contains("rapido") -> RAPIDO_ACCEPT
-            pkg.contains("porter") -> PORTER_ACCEPT
+            pkg.contains("ola") -> OLA_ACCEPT
             else -> return null
         }
         val acceptText = explicitAcceptText ?: lines.firstOrNull { line ->
@@ -54,7 +53,7 @@ class BookingParser {
             appName = when {
                 pkg.contains("uber") -> "Uber"
                 pkg.contains("rapido") -> "Rapido"
-                pkg.contains("porter") -> "Porter"
+                pkg.contains("ola") -> "Ola"
                 else -> packageName
             },
             bookingType = detectBookingType(joined),
@@ -83,12 +82,12 @@ class BookingParser {
         return when {
             pkg.contains("uber") -> parseUber(root, lines)
             pkg.contains("rapido") -> parseRapido(root, lines)
-            pkg.contains("porter") -> parsePorter(root, lines)
+            pkg.contains("ola") -> parseOla(root, lines)
             else -> null
         }
     }
 
-    // 1. Dedicated Uber Parser (handles bottom-sheet Match / Accept & "4 min (1.2 km)" format)
+    // 1. Dedicated Uber Parser (foreground + minimized popup bottom-sheet)
     private fun parseUber(root: AccessibilityNodeInfo, lines: List<String>): ParsedBooking? {
         val acceptText = findButtonText(root, UBER_ACCEPT) ?: return null
         val joined = lines.joinToString(" | ")
@@ -137,7 +136,7 @@ class BookingParser {
         )
     }
 
-    // 2. Dedicated Rapido Parser (filters out Services/Go To/Auto Boost headers)
+    // 2. Dedicated Rapido Parser (foreground + minimized floating overlay card)
     private fun parseRapido(root: AccessibilityNodeInfo, lines: List<String>): ParsedBooking? {
         val acceptText = findButtonText(root, RAPIDO_ACCEPT) ?: return null
         val joined = lines.joinToString(" | ")
@@ -174,9 +173,9 @@ class BookingParser {
         )
     }
 
-    // 3. Dedicated Porter Parser
-    private fun parsePorter(root: AccessibilityNodeInfo, lines: List<String>): ParsedBooking? {
-        val acceptText = findButtonText(root, PORTER_ACCEPT) ?: return null
+    // 3. Dedicated Ola Driver Parser (foreground + minimized popup card)
+    private fun parseOla(root: AccessibilityNodeInfo, lines: List<String>): ParsedBooking? {
+        val acceptText = findButtonText(root, OLA_ACCEPT) ?: return null
         val joined = lines.joinToString(" | ")
         val fare = extractFare(joined)
         val allKm = extractAllDistancesKm(lines)
@@ -184,22 +183,24 @@ class BookingParser {
         val tripKm = allKm.getOrElse(1) { 0.0 }
         if (fare == null && pickupKm == 0.0 && tripKm == 0.0) return null
 
+        val olaNoise = setOf("ola", "auto", "mini", "prime", "bike", "cash", "ola money", "accept", "accept ride", "confirm", "on duty", "off duty")
         val addrs = lines.map { it.trim() }.filter { line ->
+            val l = line.lowercase()
             line.length in 6..120 &&
+                l !in olaNoise &&
                 !line.startsWith("₹") &&
-                !line.matches(Regex("""^[0-9.\s]+(km|kms|m|min|mins)$""", RegexOption.IGNORE_CASE)) &&
-                PORTER_ACCEPT.none { line.equals(it, ignoreCase = true) }
+                !line.matches(Regex("""^[0-9.\s]+(km|kms|m|min|mins)$""", RegexOption.IGNORE_CASE))
         }.distinct()
 
         val addrText = when {
             addrs.size >= 2 -> "Pickup: ${addrs[0]}\nDrop: ${addrs[1]}"
             addrs.size == 1 -> "Location: ${addrs[0]}"
-            else -> "Porter Order Card"
+            else -> "Ola Ride Card"
         }
 
         return ParsedBooking(
-            appName = "Porter",
-            bookingType = "Parcel",
+            appName = "Ola",
+            bookingType = detectBookingType(joined),
             fare = fare,
             pickupKm = pickupKm,
             tripKm = tripKm,
@@ -210,8 +211,8 @@ class BookingParser {
     }
 
     private fun collectLines(node: AccessibilityNodeInfo, out: MutableList<String>) {
-        val own = node.text?.toString()?.trim()
-        if (!own.isNullOrEmpty() && (out.isEmpty() || out.last() != own)) {
+        val own = (node.text?.toString() ?: node.contentDescription?.toString() ?: "").trim()
+        if (own.isNotEmpty() && (out.isEmpty() || out.last() != own)) {
             out.add(own)
         }
         for (i in 0 until node.childCount) {
@@ -242,8 +243,8 @@ class BookingParser {
         text.contains("auto", ignoreCase = true) -> "Auto"
         text.contains("parcel", ignoreCase = true) || text.contains("delivery", ignoreCase = true) -> "Parcel"
         text.contains("xl", ignoreCase = true) -> "Cab XL"
-        text.contains("premier", ignoreCase = true) || text.contains("premium", ignoreCase = true) -> "Cab Premium"
-        text.contains("cab", ignoreCase = true) || text.contains("uberx", ignoreCase = true) || text.contains("ubergo", ignoreCase = true) -> "Cab"
+        text.contains("premier", ignoreCase = true) || text.contains("premium", ignoreCase = true) || text.contains("prime", ignoreCase = true) -> "Cab Premium"
+        text.contains("cab", ignoreCase = true) || text.contains("uberx", ignoreCase = true) || text.contains("ubergo", ignoreCase = true) || text.contains("mini", ignoreCase = true) -> "Cab"
         text.contains("bike", ignoreCase = true) || text.contains("moto", ignoreCase = true) -> "Bike"
         else -> "Auto"
     }

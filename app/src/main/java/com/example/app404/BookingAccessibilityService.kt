@@ -41,7 +41,8 @@ class BookingAccessibilityService : AccessibilityService() {
 
         val BOOKING_PACKAGES = setOf(
             "com.rapido.rider", "com.rapido.captain",
-            "com.ubercab.driver", "com.porter.driver"
+            "com.ubercab.driver",
+            "com.olacabs.oladriver", "com.olacabs.customer"
         )
 
         private val ACCEPT_PATTERN = Regex(
@@ -81,15 +82,38 @@ class BookingAccessibilityService : AccessibilityService() {
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event == null) return
         if (UpdateManager.isExpiredLockout(this)) { disconnectNow(); return }
-        val pkg = event.packageName?.toString() ?: return
-        // Payment apps ignored cleanly without killing permission
-        if (pkg == packageName || !prefs.engineEnabled()) return
-        if (pkg !in BOOKING_PACKAGES && !pkg.contains("rapido", true) && !pkg.contains("uber", true) && !pkg.contains("porter", true)) return
-
-        val root = rootInActiveWindow ?: return
+        if (!prefs.engineEnabled()) return
+        val candidateRoots = mutableListOf<AccessibilityNodeInfo>()
+        try {
+            windows?.forEach { w ->
+                val r = w.root ?: return@forEach
+                val wp = r.packageName?.toString()?.lowercase() ?: ""
+                if (wp != packageName.lowercase() && (wp in BOOKING_PACKAGES || wp.contains("rapido") || wp.contains("uber") || wp.contains("ola"))) {
+                    candidateRoots.add(r)
+                }
+            }
+        } catch (_: Throwable) { }
+        rootInActiveWindow?.let { r ->
+            val wp = r.packageName?.toString()?.lowercase() ?: ""
+            if (wp != packageName.lowercase() && (wp in BOOKING_PACKAGES || wp.contains("rapido") || wp.contains("uber") || wp.contains("ola"))) {
+                if (candidateRoots.none { it == r }) candidateRoots.add(r)
+            }
+        }
+        if (candidateRoots.isEmpty()) return
+        var matchedRoot: AccessibilityNodeInfo? = null
+        var parsedBooking: ParsedBooking? = null
+        for (cand in candidateRoots) {
+            val b = parser.parse(cand)
+            if (b != null) {
+                matchedRoot = cand
+                parsedBooking = b
+                break
+            }
+        }
+        val root = matchedRoot ?: return
+        val booking = parsedBooking ?: return
         val t0 = System.nanoTime()
-        val booking = parser.parse(root) ?: return
-
+        
         val sig = "${booking.appName}_${booking.fare}_${booking.pickupKm}_${booking.tripKm}_${booking.dropPickup}"
         val now = System.currentTimeMillis()
         if (sig == lastSignature && (now - lastSignatureTime) < 6000L) return
@@ -196,7 +220,7 @@ class BookingAccessibilityService : AccessibilityService() {
         when (appName.lowercase()) {
             "uber" -> acceptUber(root, buttonLabel)
             "rapido" -> acceptRapido(root, buttonLabel)
-            "porter" -> acceptPorter(root, buttonLabel)
+            "ola" -> acceptOla(root, buttonLabel)
             else -> performHumanThumbTap(root, buttonLabel, delayRangeMs = 200L..380L)
         }
     }
@@ -211,7 +235,7 @@ class BookingAccessibilityService : AccessibilityService() {
         performHumanThumbTap(root, buttonLabel ?: "Accept", delayRangeMs = 170L..340L)
     }
 
-    private fun acceptPorter(root: AccessibilityNodeInfo, buttonLabel: String?) {
+    private fun acceptOla(root: AccessibilityNodeInfo, buttonLabel: String?) {
         performHumanThumbTap(root, buttonLabel ?: "Accept", delayRangeMs = 210L..410L)
     }
 
