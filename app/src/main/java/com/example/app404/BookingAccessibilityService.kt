@@ -84,6 +84,7 @@ class BookingAccessibilityService : AccessibilityService() {
         if (event == null) return
         if (UpdateManager.isExpiredLockout(this)) { disconnectNow(); return }
         if (!prefs.engineEnabled()) return
+        val pm = getSystemService(POWER_SERVICE) as? PowerManager
         val isScreenOn = pm?.isInteractive ?: true
         if (!isScreenOn && !prefs.acceptScreenOff()) return
         if (!isScreenOn && !prefs.acceptScreenOff()) return
