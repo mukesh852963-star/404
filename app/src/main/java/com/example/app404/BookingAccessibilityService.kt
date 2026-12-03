@@ -84,7 +84,6 @@ class BookingAccessibilityService : AccessibilityService() {
         if (event == null) return
         if (UpdateManager.isExpiredLockout(this)) { disconnectNow(); return }
         if (!prefs.engineEnabled()) return
-        val pm = getSystemService(POWER_SERVICE) as? PowerManager
         val isScreenOn = pm?.isInteractive ?: true
         if (!isScreenOn && !prefs.acceptScreenOff()) return
         if (!isScreenOn && !prefs.acceptScreenOff()) return
@@ -221,9 +220,8 @@ class BookingAccessibilityService : AccessibilityService() {
     }
 
     // App-specific accept dispatchers using natural human thumb touch (never robotic 0ms center click)
-    private fun if (!prefs.monitorMode()) {
-     acceptForApp(appName: String, root: AccessibilityNodeInfo, buttonLabel: String?)
- } {
+    private fun acceptForApp(appName: String, root: AccessibilityNodeInfo, buttonLabel: String?) {
+        if (prefs.monitorMode()) return
         when (appName.lowercase()) {
             "uber" -> acceptUber(root, buttonLabel)
             "rapido" -> acceptRapido(root, buttonLabel)
