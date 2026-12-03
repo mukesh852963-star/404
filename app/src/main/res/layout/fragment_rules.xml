@@ -85,7 +85,13 @@
                     android:text="Boost/Saver · Bina label bookings"
                     android:textColor="#8E98A8"
                     android:textSize="12sp" />
-                <LinearLayout android:visibility="gone" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal"><CheckBox android:id="@+id/chk_bike"
+                <LinearLayout android:visibility="gone"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:orientation="horizontal">
+                    <CheckBox
+                        android:id="@+id/chk_bike"
                         android:layout_width="0dp"
                         android:layout_height="48dp"
                         android:layout_marginEnd="6dp"
@@ -109,7 +115,13 @@
                         android:textColor="#FFFFFF"
                         android:textStyle="bold" />
                 </LinearLayout>
-                <LinearLayout android:visibility="gone" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal"><CheckBox android:id="@+id/chk_parcel"
+                <LinearLayout android:visibility="gone"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:orientation="horizontal">
+                    <CheckBox
+                        android:id="@+id/chk_parcel"
                         android:layout_width="0dp"
                         android:layout_height="48dp"
                         android:layout_marginEnd="6dp"
@@ -133,7 +145,18 @@
                         android:textColor="#FFFFFF"
                         android:textStyle="bold" />
                 </LinearLayout>
-                <LinearLayout android:visibility="gone" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical"><TextView android:text="Which cabs do you take?"
+                <LinearLayout android:visibility="gone"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:background="@drawable/bg_rule_subcard"
+                    android:orientation="vertical"
+                    android:padding="12dp">
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginBottom="8dp"
+                        android:text="Which cabs do you take?  ⓘ"
                         android:textColor="#E2E8F0"
                         android:textSize="13sp"
                         android:textStyle="bold" />
