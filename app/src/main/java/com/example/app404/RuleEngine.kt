@@ -31,7 +31,7 @@ class RuleEngine(private val prefs: RulesPrefs) {
 
         // 3. Active Pickup Distance Check
         if (prefs.pickupActive() && booking.pickupKm > 0.0 && booking.pickupKm > prefs.maxPickupKm()) {
-            return "Pickup ${booking.pickupKm}km > Max ${prefs.maxPickupKm()}km"
+            return "Pickup ${booking.pickupKm}km > Max ${String.format(java.util.Locale.US, "%.1f", prefs.maxPickupKm())}km"
         }
 
         // 4. Earning Filter (Min & Max Fare only)
