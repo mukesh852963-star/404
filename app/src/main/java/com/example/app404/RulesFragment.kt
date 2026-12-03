@@ -248,7 +248,7 @@ class RulesFragment : Fragment() {
                 setTextColor(Color.WHITE)
                 setHintTextColor(Color.parseColor("#64748B"))
                 textSize = 13f
-                singleLine = true
+                isSingleLine = true
                 setPadding(20, 14, 20, 14)
                 background = GradientDrawable().apply {
                     setColor(Color.parseColor("#111C30"))
