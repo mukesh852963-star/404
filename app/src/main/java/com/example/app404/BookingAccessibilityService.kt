@@ -190,4 +190,92 @@ class BookingAccessibilityService : AccessibilityService() {
         try { tts?.stop(); tts?.shutdown(); if (wakeLock?.isHeld == true) wakeLock?.release() } catch (_: Throwable) { }
         super.onDestroy()
     }
+
+    // App-specific accept dispatchers using natural human thumb touch (never robotic 0ms center click)
+    private fun acceptForApp(appName: String, root: AccessibilityNodeInfo, buttonLabel: String?) {
+        when (appName.lowercase()) {
+            "uber" -> acceptUber(root, buttonLabel)
+            "rapido" -> acceptRapido(root, buttonLabel)
+            "porter" -> acceptPorter(root, buttonLabel)
+            else -> performHumanThumbTap(root, buttonLabel, delayRangeMs = 200L..380L)
+        }
+    }
+
+    private fun acceptUber(root: AccessibilityNodeInfo, buttonLabel: String?) {
+        // Uber Match / Accept bottom-sheet button: slight reaction pause + thumb tap
+        performHumanThumbTap(root, buttonLabel ?: "Match", delayRangeMs = 190L..360L)
+    }
+
+    private fun acceptRapido(root: AccessibilityNodeInfo, buttonLabel: String?) {
+        // Rapido Captain Accept button: thumb-zone randomized pixel gesture
+        performHumanThumbTap(root, buttonLabel ?: "Accept", delayRangeMs = 170L..340L)
+    }
+
+    private fun acceptPorter(root: AccessibilityNodeInfo, buttonLabel: String?) {
+        performHumanThumbTap(root, buttonLabel ?: "Accept", delayRangeMs = 210L..410L)
+    }
+
+    private fun performHumanThumbTap(root: AccessibilityNodeInfo, label: String?, delayRangeMs: LongRange) {
+        val targetNode = findClickableAcceptNode(root, label) ?: return
+        val rect = Rect()
+        targetNode.getBoundsInScreen(rect)
+        if (rect.width() <= 4 || rect.height() <= 4) return
+
+        // Human thumb touches randomly within inner 44% width x 36% height of the button (not exact center)
+        val spreadX = (rect.width() * 0.22f).toInt().coerceAtLeast(4)
+        val spreadY = (rect.height() * 0.18f).toInt().coerceAtLeast(3)
+        val startX = (rect.centerX() + Random.nextInt(-spreadX, spreadX + 1))
+            .coerceIn(rect.left + 6, rect.right - 6).toFloat()
+        val startY = (rect.centerY() + Random.nextInt(-spreadY, spreadY + 1))
+            .coerceIn(rect.top + 6, rect.bottom - 6).toFloat()
+
+        // Natural 2-5px thumb roll / micro-drift during press
+        val endX = (startX + Random.nextInt(-4, 5)).coerceIn(rect.left + 4f, rect.right - 4f)
+        val endY = (startY + Random.nextInt(-3, 4)).coerceIn(rect.top + 4f, rect.bottom - 4f)
+
+        val reactionDelay = Random.nextLong(delayRangeMs.first, delayRangeMs.last)
+        val pressDuration = Random.nextLong(58L, 118L)
+
+        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+            try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                    val path = Path().apply {
+                        moveTo(startX, startY)
+                        lineTo(endX, endY)
+                    }
+                    val gesture = GestureDescription.Builder()
+                        .addStroke(GestureDescription.StrokeDescription(path, 0L, pressDuration))
+                        .build()
+                    dispatchGesture(gesture, null, null)
+                }
+            } catch (_: Throwable) { }
+        }, reactionDelay)
+    }
+
+    private fun findClickableAcceptNode(node: AccessibilityNodeInfo, label: String?): AccessibilityNodeInfo? {
+        val own = (node.text?.toString() ?: node.contentDescription?.toString() ?: "").trim()
+        if (own.isNotEmpty()) {
+            val l = own.lowercase()
+            val matched = if (!label.isNullOrBlank()) {
+                l == label.lowercase() || l.contains(label.lowercase())
+            } else {
+                ACCEPT_PATTERN.matches(l)
+            }
+            if (matched) {
+                var cur: AccessibilityNodeInfo? = node
+                while (cur != null) {
+                    if (cur.isClickable) return cur
+                    cur = cur.parent
+                }
+                return node
+            }
+        }
+        for (i in 0 until node.childCount) {
+            val child = node.getChild(i) ?: continue
+            val found = findClickableAcceptNode(child, label)
+            if (found != null) return found
+        }
+        return null
+    }
+
 }
