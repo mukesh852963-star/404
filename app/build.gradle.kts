@@ -1,8 +1,16 @@
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.TimeZone
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("com.google.devtools.ksp")
 }
+
+val istTz = TimeZone.getTimeZone("Asia/Kolkata")
+val buildDateCode = SimpleDateFormat("yyMMddHHmm").apply { timeZone = istTz }.format(Date()).toInt()
+val buildDateName = SimpleDateFormat("yyyy.MM.dd-HHmm").apply { timeZone = istTz }.format(Date())
 
 android {
     namespace = "com.example.app404"
@@ -12,8 +20,8 @@ android {
         applicationId = "com.example.app404"
         minSdk = 26
         targetSdk = 35
-        versionCode = (System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: (System.currentTimeMillis() / 10000).toInt())
-        versionName = "1.0"
+        versionCode = buildDateCode
+        versionName = buildDateName
     }
 
     signingConfigs {
