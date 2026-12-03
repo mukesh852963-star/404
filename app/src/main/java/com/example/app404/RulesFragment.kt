@@ -160,6 +160,7 @@ class RulesFragment : Fragment() {
                 textSize = 13.5f
                 layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
             }
+            fun fmtVal(v: Float): String = if (step >= 1f) String.format(Locale.US, "%.0f", v) else String.format(Locale.US, "%.1f", v)
             val valuePill = TextView(ctx).apply {
                 text = "${String.format(Locale.US, "%.1f", initial)} $unit"
                 setTextColor(Color.parseColor("#38BDF8"))
