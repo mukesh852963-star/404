@@ -29,7 +29,7 @@ class BookingParser {
     }
 
     fun parseLines(packageName: String, lines: List<String>, explicitAcceptText: String? = null): ParsedBooking? {
-        if (packageName !in ALLOWED_PACKAGES || lines.isEmpty()) return null
+        if ((packageName !in ALLOWED_PACKAGES && !packageName.contains("rapido", true) && !packageName.contains("uber", true) && !packageName.contains("porter", true)) || lines.isEmpty()) return null
         val displayText = lines.joinToString(" | ")
         val acceptText = explicitAcceptText ?: lines.firstOrNull { line ->
             val lower = line.trim().lowercase()
@@ -60,7 +60,7 @@ class BookingParser {
     fun parse(root: AccessibilityNodeInfo?): ParsedBooking? {
         if (root == null) return null
         val packageName = root.packageName?.toString() ?: return null
-        if (packageName !in ALLOWED_PACKAGES) return null
+        if ((packageName !in ALLOWED_PACKAGES && !packageName.contains("rapido", true) && !packageName.contains("uber", true) && !packageName.contains("porter", true))) return null
 
         val lines = mutableListOf<String>()
         collectLines(root, lines)

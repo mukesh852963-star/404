@@ -160,22 +160,14 @@ class OverlayService : Service() {
     private fun updateOverlayState() {
         val view = overlayView ?: return
         val tv = view.findViewById<TextView>(R.id.tv_overlay_state) ?: return
-        val permOk = isAccessibilityGranted() || ShizukuEngine.isShizukuReady()
+        val permOk = isAccessibilityGranted()
         val engineOn = prefs.engineEnabled()
-
+        val isMonitor = prefs.serviceMode().equals("monitor", ignoreCase = true)
         when {
-            !permOk -> {
-                tv.text = "FIX"
-                tv.setTextColor(Color.parseColor("#FF5F56"))
-            }
-            engineOn -> {
-                tv.text = "ON"
-                tv.setTextColor(Color.parseColor("#3FB950"))
-            }
-            else -> {
-                tv.text = "OFF"
-                tv.setTextColor(Color.parseColor("#D97706"))
-            }
+            !permOk -> { tv.text = "FIX"; tv.setTextColor(Color.parseColor("#FF5F56")) }
+            engineOn && isMonitor -> { tv.text = "WATCH"; tv.setTextColor(Color.parseColor("#38BDF8")) }
+            engineOn -> { tv.text = "ON"; tv.setTextColor(Color.parseColor("#3FB950")) }
+            else -> { tv.text = "OFF"; tv.setTextColor(Color.parseColor("#D97706")) }
         }
     }
 

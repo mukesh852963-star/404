@@ -10,6 +10,10 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.accessibility.AccessibilityManager
 import androidx.fragment.app.Fragment
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
+import java.util.Calendar
 import com.example.app404.databinding.FragmentChecksBinding
 
 class ChecksFragment : Fragment() {
@@ -42,7 +46,39 @@ class ChecksFragment : Fragment() {
         binding.radioMode.setOnCheckedChangeListener { _, checkedId ->
             val mode = if (checkedId == R.id.rb_active) "active" else "monitor"
             prefs.saveServiceMode(mode)
-            updateBanner()
+                    val cal = Calendar.getInstance().apply { set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0) }
+        viewLifecycleOwner.lifecycleScope.launch {
+            AppDatabase.getInstance(context).bookingDao().getTodayFlow(cal.timeInMillis / 1000L).collectLatest { logs ->
+                if (_binding != null) {
+                    val dec = logs.filter { !it.status.equals("ACCEPTED", true) && !it.reason.contains("Monitor", true) }
+                    val cFare = dec.count { it.reason.contains("fare", true) || it.reason.contains("rate", true) }
+                    val cPick = dec.count { it.reason.contains("pickup", true) && !it.reason.contains("area", true) }
+                    val cDist = dec.count { it.reason.contains("trip", true) || it.reason.contains("distance", true) }
+                    val cArea = dec.count { it.reason.contains("area", true) || it.reason.contains("go-to", true) || it.reason.contains("block", true) }
+                    val cVeh = dec.count { it.reason.contains("disabled", true) || it.reason.contains("post server", true) || it.reason.contains("extra", true) || it.reason.contains("vehicle", true) }
+                    fun walk(vg: android.view.ViewGroup?) {
+                        if (vg == null) return
+                        for (i in 0 until vg.childCount) {
+                            val ch = vg.getChildAt(i)
+                            if (ch is android.widget.LinearLayout && ch.childCount >= 2) {
+                                val t1 = (ch.getChildAt(0) as? android.widget.TextView)?.text?.toString()?.lowercase() ?: ""
+                                val t2 = ch.getChildAt(ch.childCount - 1) as? android.widget.TextView
+                                if (t2 != null) when {
+                                    "low fare" in t1 -> t2.text = cFare.toString()
+                                    "far pickup" in t1 -> t2.text = cPick.toString()
+                                    "distance" in t1 -> t2.text = cDist.toString()
+                                    "blocked" in t1 -> t2.text = cArea.toString()
+                                    "vehicle" in t1 -> t2.text = cVeh.toString()
+                                }
+                            } else if (ch is android.view.ViewGroup) walk(ch)
+                        }
+                    }
+                    walk(binding.root as? android.view.ViewGroup)
+                }
+            }
+        }
+
+        updateBanner()
         }
 
         updateBanner()
