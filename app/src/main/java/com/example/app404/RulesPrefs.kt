@@ -1,101 +1,109 @@
 package com.example.app404
+
 import android.content.Context
 import android.content.SharedPreferences
 
-class RulesPrefs(private val sp: SharedPreferences) {
+class RulesPrefs private constructor(private val sp: SharedPreferences) {
+
+    companion object {
+        fun create(context: Context): RulesPrefs =
+            RulesPrefs(context.getSharedPreferences("app404_rules", Context.MODE_PRIVATE))
+    }
+
     fun engineEnabled(): Boolean = sp.getBoolean("engine_enabled", false)
     fun setEngineEnabled(v: Boolean) = sp.edit().putBoolean("engine_enabled", v).apply()
-    fun saveEngineEnabled(v: Boolean) = setEngineEnabled(v)
-    fun serviceMode(): String = sp.getString("service_mode", "active") ?: "active"
-    fun saveServiceMode(v: String) = sp.edit().putString("service_mode", v).apply()
-    fun allowBike(): Boolean = sp.getBoolean("allow_bike", true)
-    fun setAllowBike(v: Boolean) = sp.edit().putBoolean("allow_bike", v).apply()
-    fun allowAuto(): Boolean = sp.getBoolean("allow_auto", true)
-    fun setAllowAuto(v: Boolean) = sp.edit().putBoolean("allow_auto", v).apply()
-    fun allowParcel(): Boolean = sp.getBoolean("allow_parcel", true)
-    fun setAllowParcel(v: Boolean) = sp.edit().putBoolean("allow_parcel", v).apply()
-    fun allowCab(): Boolean = sp.getBoolean("allow_cab", true)
-    fun setAllowCab(v: Boolean) = sp.edit().putBoolean("allow_cab", v).apply()
-    fun allowCabAc(): Boolean = sp.getBoolean("cab_ac", true)
-    fun setAllowCabAc(v: Boolean) = sp.edit().putBoolean("cab_ac", v).apply()
-    fun allowCabEconomy(): Boolean = sp.getBoolean("cab_economy", true)
-    fun setAllowCabEconomy(v: Boolean) = sp.edit().putBoolean("cab_economy", v).apply()
-    fun allowCabPremium(): Boolean = sp.getBoolean("cab_premium", true)
-    fun setAllowCabPremium(v: Boolean) = sp.edit().putBoolean("cab_premium", v).apply()
-    fun allowCabNonAc(): Boolean = sp.getBoolean("cab_non_ac", true)
-    fun setAllowCabNonAc(v: Boolean) = sp.edit().putBoolean("cab_non_ac", v).apply()
-    fun allowCabPriority(): Boolean = sp.getBoolean("cab_priority", true)
-    fun setAllowCabPriority(v: Boolean) = sp.edit().putBoolean("cab_priority", v).apply()
-    fun allowCabAcPriority(): Boolean = sp.getBoolean("cab_ac_priority", true)
-    fun setAllowCabAcPriority(v: Boolean) = sp.edit().putBoolean("cab_ac_priority", v).apply()
-    fun allowCabXl(): Boolean = sp.getBoolean("cab_xl", true)
-    fun setAllowCabXl(v: Boolean) = sp.edit().putBoolean("cab_xl", v).apply()
-    fun allowCabIntercity(): Boolean = sp.getBoolean("cab_intercity", true)
-    fun setAllowCabIntercity(v: Boolean) = sp.edit().putBoolean("cab_intercity", v).apply()
-    fun allowBoost(): Boolean = sp.getBoolean("allow_boost", true)
-    fun setAllowBoost(v: Boolean) = sp.edit().putBoolean("allow_boost", v).apply()
-    fun allowBinaLabel(): Boolean = sp.getBoolean("allow_bina_label", true)
-    fun setAllowBinaLabel(v: Boolean) = sp.edit().putBoolean("allow_bina_label", v).apply()
-    fun tripDistanceMin(): Double = sp.getFloat("trip_min", 0f).toDouble()
-    fun setTripDistanceMin(v: Double) = sp.edit().putFloat("trip_min", v.toFloat()).apply()
-    fun tripDistanceMax(): Double = sp.getFloat("trip_max", 100f).toDouble()
-    fun setTripDistanceMax(v: Double) = sp.edit().putFloat("trip_max", v.toFloat()).apply()
-    fun pickupDistanceMax(): Double = sp.getFloat("pickup_max", 0.6f).toDouble()
-    fun setPickupDistanceMax(v: Double) = sp.edit().putFloat("pickup_max", v.toFloat()).apply()
-    fun kamaiFilterEnabled(): Boolean = sp.getBoolean("kamai_enabled", false)
-    fun setKamaiFilterEnabled(v: Boolean) = sp.edit().putBoolean("kamai_enabled", v).apply()
-    fun minFare(): Double = if (kamaiFilterEnabled()) sp.getFloat("min_fare", 0f).toDouble() else 0.0
-    fun setMinFare(v: Double) = sp.edit().putFloat("min_fare", v.toFloat()).apply()
-    fun maxFare(): Double = sp.getFloat("max_fare", 0f).toDouble()
-    fun setMaxFare(v: Double) = sp.edit().putFloat("max_fare", v.toFloat()).apply()
-    fun rateFilterEnabled(): Boolean = sp.getBoolean("rate_enabled", false)
-    fun setRateFilterEnabled(v: Boolean) = sp.edit().putBoolean("rate_enabled", v).apply()
-    fun minPerKm(): Double = sp.getFloat("min_per_km", 0f).toDouble()
-    fun setMinPerKm(v: Double) = sp.edit().putFloat("min_per_km", v.toFloat()).apply()
-    fun rapidoRate(): Double = sp.getFloat("rapido_rate", 0f).toDouble()
-    fun setRapidoRate(v: Double) = sp.edit().putFloat("rapido_rate", v.toFloat()).apply()
-    fun uberRate(): Double = sp.getFloat("uber_rate", 0f).toDouble()
-    fun setUberRate(v: Double) = sp.edit().putFloat("uber_rate", v.toFloat()).apply()
-    fun porterRate(): Double = sp.getFloat("porter_rate", 0f).toDouble()
-    fun setPorterRate(v: Double) = sp.edit().putFloat("porter_rate", v.toFloat()).apply()
-    fun extraTipEnabled(): Boolean = sp.getBoolean("extra_tip_enabled", false)
-    fun setExtraTipEnabled(v: Boolean) = sp.edit().putBoolean("extra_tip_enabled", v).apply()
-    fun minExtra(): Double = sp.getFloat("min_extra", 0f).toDouble()
-    fun setMinExtra(v: Double) = sp.edit().putFloat("min_extra", v.toFloat()).apply()
+
+    fun monitorMode(): Boolean = sp.getBoolean("monitor_mode", false)
+    fun setMonitorMode(v: Boolean) = sp.edit().putBoolean("monitor_mode", v).apply()
+
+    fun floatingBubbleEnabled(): Boolean = sp.getBoolean("floating_bubble", true)
+    fun setFloatingBubbleEnabled(v: Boolean) = sp.edit().putBoolean("floating_bubble", v).apply()
+
+    // Booking types
+    fun allowPostServer(): Boolean = sp.getBoolean("allow_post_server", true)
+    fun setAllowPostServer(v: Boolean) = sp.edit().putBoolean("allow_post_server", v).apply()
+
+    fun allowUnlabeled(): Boolean = sp.getBoolean("allow_unlabeled", true)
+    fun setAllowUnlabeled(v: Boolean) = sp.edit().putBoolean("allow_unlabeled", v).apply()
+
+    fun allowExtraTrip(): Boolean = sp.getBoolean("allow_extra_trip", true)
+    fun setAllowExtraTrip(v: Boolean) = sp.edit().putBoolean("allow_extra_trip", v).apply()
+
+    // Travel & Pickup Distance
+    fun minTripKm(): Float = sp.getFloat("min_trip_km", 1.0f)
+    fun setMinTripKm(v: Float) = sp.edit().putFloat("min_trip_km", v).apply()
+
+    fun maxTripKm(): Float = sp.getFloat("max_trip_km", 35.0f)
+    fun setMaxTripKm(v: Float) = sp.edit().putFloat("max_trip_km", v).apply()
+
+    fun pickupActive(): Boolean = sp.getBoolean("pickup_active", true)
+    fun setPickupActive(v: Boolean) = sp.edit().putBoolean("pickup_active", v).apply()
+
+    fun maxPickupKm(): Float = sp.getFloat("max_pickup_km", 4.0f)
+    fun setMaxPickupKm(v: Float) = sp.edit().putFloat("max_pickup_km", v).apply()
+
+    // Earning Filter (Min & Max Fare only)
+    fun earningFilterEnabled(): Boolean = sp.getBoolean("earning_filter_enabled", true)
+    fun setEarningFilterEnabled(v: Boolean) = sp.edit().putBoolean("earning_filter_enabled", v).apply()
+
+    fun minFare(): Float = sp.getFloat("min_fare", 40.0f)
+    fun setMinFare(v: Float) = sp.edit().putFloat("min_fare", v).apply()
+
+    fun maxFare(): Float = sp.getFloat("max_fare", 1500.0f)
+    fun setMaxFare(v: Float) = sp.edit().putFloat("max_fare", v).apply()
+
+    // Per Km Rate (Per Hour removed) & Fixed Minimum Km Base
+    fun minPerKmRate(): Float = sp.getFloat("min_per_km_rate", 10.0f)
+    fun setMinPerKmRate(v: Float) = sp.edit().putFloat("min_per_km_rate", v).apply()
+
+    fun fixedMinKm(): Float = sp.getFloat("fixed_min_km", 2.0f)
+    fun setFixedMinKm(v: Float) = sp.edit().putFloat("fixed_min_km", v).apply()
+
+    // Go-To & Multi-Route Areas
     fun goToEnabled(): Boolean = sp.getBoolean("goto_enabled", false)
     fun setGoToEnabled(v: Boolean) = sp.edit().putBoolean("goto_enabled", v).apply()
-    fun goToAreas(): String = sp.getString("goto_areas", "") ?: ""
-    fun setGoToAreas(v: String) = sp.edit().putString("goto_areas", v).apply()
-    fun goToAutoOff(): Boolean = sp.getBoolean("goto_auto_off", false)
-    fun setGoToAutoOff(v: Boolean) = sp.edit().putBoolean("goto_auto_off", v).apply()
-    fun goToOverrideKm(): Double = sp.getFloat("goto_override_km", 0f).toDouble()
-    fun setGoToOverrideKm(v: Double) = sp.edit().putFloat("goto_override_km", v.toFloat()).apply()
-    fun blockedAreasEnabled(): Boolean = sp.getBoolean("blocked_enabled", false)
-    fun setBlockedAreasEnabled(v: Boolean) = sp.edit().putBoolean("blocked_enabled", v).apply()
-    fun blockedPickupAreas(): String = sp.getString("blocked_pickup", "") ?: ""
-    fun setBlockedPickupAreas(v: String) = sp.edit().putString("blocked_pickup", v).apply()
+
+    fun allowedDropAreas(): String = sp.getString("allowed_drop_areas", "") ?: ""
+    fun setAllowedDropAreas(v: String) = sp.edit().putString("allowed_drop_areas", v).apply()
+
     fun blockedAreas(): String = sp.getString("blocked_areas", "") ?: ""
     fun setBlockedAreas(v: String) = sp.edit().putString("blocked_areas", v).apply()
-    fun isBlockedArea(text: String): Boolean {
-        if (!blockedAreasEnabled()) return false
-        val low = text.lowercase()
-        val all = (blockedPickupAreas() + "," + blockedAreas()).split(",").map { it.trim().lowercase() }.filter { it.isNotEmpty() }
-        return all.any { low.contains(it) }
-    }
-    fun multipleRides(): Boolean = sp.getBoolean("multiple_rides", false)
-    fun setMultipleRides(v: Boolean) = sp.edit().putBoolean("multiple_rides", v).apply()
-    fun declineMode(): String = sp.getString("decline_mode", "expire") ?: "expire"
-    fun setDeclineMode(v: String) = sp.edit().putString("decline_mode", v).apply()
-    fun floatingButton(): Boolean = sp.getBoolean("floating_btn", true)
-    fun setFloatingButton(v: Boolean) = sp.edit().putBoolean("floating_btn", v).apply()
-    fun voiceAnnounce(): Boolean = sp.getBoolean("voice_announce", true)
-    fun setVoiceAnnounce(v: Boolean) = sp.edit().putBoolean("voice_announce", v).apply()
-    fun screenOffWake(): Boolean = sp.getBoolean("screen_off_wake", false)
-    fun setScreenOffWake(v: Boolean) = sp.edit().putBoolean("screen_off_wake", v).apply()
-    fun maxExtraStops(): Int = sp.getInt("max_extra_stops", 2)
-    fun setMaxExtraStops(v: Int) = sp.edit().putInt("max_extra_stops", v).apply()
-    fun resetDefaults() { sp.edit().clear().apply() }
-    companion object {
-        fun create(context: Context): RulesPrefs = RulesPrefs(context.getSharedPreferences("com.example.app404.rules", Context.MODE_PRIVATE))
+
+    fun allowedPickupAreas(): String = sp.getString("allowed_pickup_areas", "") ?: ""
+    fun setAllowedPickupAreas(v: String) = sp.edit().putString("allowed_pickup_areas", v).apply()
+
+    fun multipleRoutes(): String = sp.getString("multiple_routes", "") ?: ""
+    fun setMultipleRoutes(v: String) = sp.edit().putString("multiple_routes", v).apply()
+
+    // Voice & Screen Off Accept
+    fun speakOnAccept(): Boolean = sp.getBoolean("speak_on_accept", true)
+    fun setSpeakOnAccept(v: Boolean) = sp.edit().putBoolean("speak_on_accept", v).apply()
+
+    fun acceptWhileScreenOff(): Boolean = sp.getBoolean("accept_while_screen_off", true)
+    fun setAcceptWhileScreenOff(v: Boolean) = sp.edit().putBoolean("accept_while_screen_off", v).apply()
+
+    fun resetDefaults() {
+        sp.edit()
+            .putBoolean("floating_bubble", true)
+            .putBoolean("allow_post_server", true)
+            .putBoolean("allow_unlabeled", true)
+            .putBoolean("allow_extra_trip", true)
+            .putFloat("min_trip_km", 1.0f)
+            .putFloat("max_trip_km", 35.0f)
+            .putBoolean("pickup_active", true)
+            .putFloat("max_pickup_km", 4.0f)
+            .putBoolean("earning_filter_enabled", true)
+            .putFloat("min_fare", 40.0f)
+            .putFloat("max_fare", 1500.0f)
+            .putFloat("min_per_km_rate", 10.0f)
+            .putFloat("fixed_min_km", 2.0f)
+            .putBoolean("goto_enabled", false)
+            .putString("allowed_drop_areas", "")
+            .putString("blocked_areas", "")
+            .putString("allowed_pickup_areas", "")
+            .putString("multiple_routes", "")
+            .putBoolean("speak_on_accept", true)
+            .putBoolean("accept_while_screen_off", true)
+            .apply()
     }
 }

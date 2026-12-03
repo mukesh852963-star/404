@@ -1,7 +1,13 @@
 package com.example.app404
 
 import android.accessibilityservice.AccessibilityService
-import android.accessibilityservice.AccessibilityServiceInfo
+import android.os.PowerManager
+import android.speech.tts.TextToSpeech
+import java.util.Locale
+import android.accessibilityservice.AccessibilityService
+import android.os.PowerManager
+import android.speech.tts.TextToSpeech
+import java.util.LocaleInfo
 import android.accessibilityservice.GestureDescription
 import android.graphics.Path
 import android.graphics.Rect
@@ -43,6 +49,25 @@ class BookingAccessibilityService : AccessibilityService() {
         engineActive = prefs.engineEnabled()
         mode = prefs.serviceMode()
         _statusFlow.value = _statusFlow.value.copy(serviceConnected = true, engineOn = engineActive, mode = mode)
+    }
+
+        private var tts: TextToSpeech? = null
+    private var wakeLock: PowerManager.WakeLock? = null
+
+    override fun onServiceConnected() {
+        super.onServiceConnected()
+        try {
+            tts = TextToSpeech(this) { status ->
+                if (status == TextToSpeech.SUCCESS) {
+                    tts?.language = Locale("hi", "IN")
+                }
+            }
+            val pm = getSystemService(POWER_SERVICE) as PowerManager
+            wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "App404::RideAcceptWakeLock")
+            if (prefs.acceptWhileScreenOff() && wakeLock?.isHeld == false) {
+                wakeLock?.acquire(12 * 60 * 60 * 1000L)
+            }
+        } catch (_: Throwable) { }
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {

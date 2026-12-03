@@ -1,49 +1,79 @@
 package com.example.app404
+
 class RuleEngine(private val prefs: RulesPrefs) {
-    fun evaluate(b: ParsedBooking): String? {
-        val raw = (b.bookingType + " " + b.dropPickup).lowercase()
-        val type = b.bookingType.lowercase()
-        // Vehicle type restrictions removed: Auto & Bike rides evaluate directly on distance, fare & rate rules
-        if (!prefs.allowBoost() && (raw.contains("boost") || raw.contains("saver"))) return "Declined: Boost/Saver disabled"
 
-        if (b.pickupKm > prefs.pickupDistanceMax()) return "Declined: Pickup ${b.pickupKm}km > ${prefs.pickupDistanceMax()}km"
-        if (b.tripKm < prefs.tripDistanceMin() || b.tripKm > prefs.tripDistanceMax()) return "Declined: Distance ${b.tripKm}km out of range"
+    fun evaluate(booking: ParsedBooking): String? {
+        val rawLower = "${booking.bookingType} ${booking.dropPickup}".lowercase()
 
-        if (prefs.kamaiFilterEnabled() && b.fare != null) {
-            if (prefs.minFare() > 0 && b.fare < prefs.minFare()) return "Declined: Fare ₹${b.fare} < ₹${prefs.minFare()}"
-            if (prefs.maxFare() > 0 && b.fare > prefs.maxFare()) return "Declined: Fare ₹${b.fare} > ₹${prefs.maxFare()}"
+        // 1. Booking Type Checks (Post Server, Unlabeled, Extra Trip)
+        val isPostServer = rawLower.contains("postpaid") || rawLower.contains("post server") || rawLower.contains("post-paid")
+        if (isPostServer && !prefs.allowPostServer()) {
+            return "Post Server booking disabled"
         }
 
-        if (prefs.rateFilterEnabled() && b.tripKm > 0) {
-            val minRate = prefs.minPerKm()
-            val eff = b.fare ?: when {
-                raw.contains("rapido") && prefs.rapidoRate() > 0 -> prefs.rapidoRate() * b.tripKm
-                raw.contains("uber") && prefs.uberRate() > 0 -> prefs.uberRate() * b.tripKm
-                raw.contains("porter") && prefs.porterRate() > 0 -> prefs.porterRate() * b.tripKm
-                else -> null
+        val isUnlabeled = booking.bookingType.isBlank() || booking.bookingType.equals("standard", true) || booking.bookingType.equals("unknown", true)
+        if (isUnlabeled && !prefs.allowUnlabeled()) {
+            return "Unlabeled booking disabled"
+        }
+
+        val isExtraTrip = rawLower.contains("extra") || rawLower.contains("multi") || rawLower.contains("stop") || rawLower.contains("+1")
+        if (isExtraTrip && !prefs.allowExtraTrip()) {
+            return "Extra trip ride disabled"
+        }
+
+        // 2. Travel Distance (Min & Max Km) + Fixed Min Km Base
+        val minKm = maxOf(prefs.minTripKm(), prefs.fixedMinKm())
+        val maxKm = prefs.maxTripKm()
+        if (booking.tripKm > 0.0) {
+            if (booking.tripKm < minKm) return "Trip ${booking.tripKm}km < Min ${minKm}km"
+            if (booking.tripKm > maxKm) return "Trip ${booking.tripKm}km > Max ${maxKm}km"
+        }
+
+        // 3. Active Pickup Distance Check
+        if (prefs.pickupActive() && booking.pickupKm > 0.0 && booking.pickupKm > prefs.maxPickupKm()) {
+            return "Pickup ${booking.pickupKm}km > Max ${prefs.maxPickupKm()}km"
+        }
+
+        // 4. Earning Filter (Min & Max Fare only)
+        val fare = booking.fare
+        if (prefs.earningFilterEnabled() && fare != null) {
+            if (fare < prefs.minFare()) return "Fare ₹$fare < Min ₹${prefs.minFare()}"
+            if (fare > prefs.maxFare()) return "Fare ₹$fare > Max ₹${prefs.maxFare()}"
+        }
+
+        // 5. Per-Km Rate Check (Per-Hour removed)
+        val minRate = prefs.minPerKmRate()
+        if (minRate > 0f && fare != null && booking.tripKm > 0.0) {
+            val rate = fare / booking.tripKm
+            if (rate < minRate) return "Rate ₹${String.format("%.1f", rate)}/km < ₹$minRate/km"
+        }
+
+        // 6. Blocked Areas Check (Always active)
+        val addrLower = booking.dropPickup.lowercase()
+        val blocked = parseList(prefs.blockedAreas())
+        for (b in blocked) {
+            if (addrLower.contains(b)) return "Blocked area: $b"
+        }
+
+        // 7. Allowed Pickup Areas Check
+        val allowedPickups = parseList(prefs.allowedPickupAreas())
+        if (allowedPickups.isNotEmpty() && allowedPickups.none { addrLower.contains(it) }) {
+            return "Pickup outside allowed areas"
+        }
+
+        // 8. Go-To Mode & Multiple Routes Check
+        if (prefs.goToEnabled()) {
+            val targets = parseList(prefs.allowedDropAreas()) + parseList(prefs.multipleRoutes())
+            if (targets.isNotEmpty() && targets.none { addrLower.contains(it) }) {
+                return "Not matching Go-To / Multiple Routes"
             }
-            if (eff != null && minRate > 0 && (eff / b.tripKm) < minRate) return "Declined: Rate below ₹$minRate/km"
         }
 
-        if (prefs.extraTipEnabled() && prefs.minExtra() > 0) {
-            val plusIdx = (b.bookingType + " " + b.dropPickup).indexOf('+')
-            val tip = if (plusIdx >= 0) {
-                (b.bookingType + " " + b.dropPickup).substring(plusIdx + 1).trim().trimStart('₹', ' ')
-                    .takeWhile { it.isDigit() || it == '.' }.toDoubleOrNull() ?: 0.0
-            } else 0.0
-            if (tip < prefs.minExtra()) return "Declined: Extra ₹$tip < ₹${prefs.minExtra()}"
-        }
-
-        if (prefs.blockedAreasEnabled() && prefs.isBlockedArea(b.dropPickup)) return "Declined: Blocked area"
-
-        if (prefs.goToEnabled() && prefs.goToAreas().isNotBlank()) {
-            val ov = prefs.goToOverrideKm()
-            if (!(ov > 0 && b.tripKm >= ov)) {
-                val loc = b.dropPickup.lowercase()
-                val targets = prefs.goToAreas().split(",").map { it.trim().lowercase() }.filter { it.isNotEmpty() }
-                if (targets.isNotEmpty() && targets.none { loc.contains(it) }) return "Declined: Not Go To area"
-            }
-        }
         return null
     }
+
+    private fun parseList(raw: String): List<String> =
+        raw.split(",", "\n", ";")
+            .map { it.trim().lowercase() }
+            .filter { it.isNotEmpty() }
 }
