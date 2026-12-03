@@ -1,39 +1,28 @@
-
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("com.google.devtools.ksp")
 }
 
-.toInt()
-
 android {
     namespace = "com.example.app404"
-    compileSdk = 35
+    compileSdk = 34
 
     defaultConfig {
         applicationId = "com.example.app404"
         minSdk = 26
-        targetSdk = 35
+        targetSdk = 34
         versionCode = 10001
         versionName = "1.00.01"
     }
 
-    signingConfigs {
-        create("fixedDebug") {
-            storeFile = file("release-key.jks")
-            storePassword = "app404pass"
-            keyAlias = "app404key"
-            keyPassword = "app404pass"
-        }
-    }
     buildTypes {
-        getByName("debug") {
-            signingConfig = signingConfigs.getByName("fixedDebug")
-        }
         release {
             isMinifyEnabled = false
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
         }
     }
 
@@ -44,10 +33,6 @@ android {
 
     kotlinOptions {
         jvmTarget = "17"
-    }
-
-    buildFeatures {
-        viewBinding = true
     }
 }
 
