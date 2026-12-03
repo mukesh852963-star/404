@@ -1,11 +1,12 @@
-import java.util.Properties
+val verMap = rootProject.file("version.properties").takeIf { it.exists() }
+    ?.readLines()
+    ?.mapNotNull { line ->
+        val parts = line.split("=", limit = 2)
+        if (parts.size == 2) parts[0].trim() to parts[1].trim() else null
+    }?.toMap() ?: emptyMap()
 
-val verProps = Properties().apply {
-    val f = rootProject.file("version.properties")
-    if (f.exists()) f.inputStream().use { load(it) }
-}
-val appVersionCode: Int = verProps.getProperty("VERSION_CODE", "10001").trim().toInt()
-val appVersionName: String = verProps.getProperty("VERSION_NAME", "1.00.01").trim()
+val appVersionCode: Int = verMap["VERSION_CODE"]?.toIntOrNull() ?: 10001
+val appVersionName: String = verMap["VERSION_NAME"] ?: "1.00.01"
 
 plugins {
     id("com.android.application")
