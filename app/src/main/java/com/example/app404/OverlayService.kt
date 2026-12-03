@@ -7,6 +7,7 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.graphics.PixelFormat
 import android.os.Build
 import android.os.Handler
@@ -38,6 +39,19 @@ class OverlayService : Service() {
             updateOverlayState()
             handler.postDelayed(this, 1000L)
         }
+    }
+
+        private fun applyBubbleStyle(view: android.widget.TextView?, label: String, fillHex: String, strokeHex: String, textHex: String = "#FFFFFF") {
+        val tv = view ?: return
+        tv.text = label
+        tv.setTextColor(Color.parseColor(textHex))
+        val density = resources.displayMetrics.density
+        val bg = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(Color.parseColor(fillHex))
+            setStroke((2.5f * density).toInt(), Color.parseColor(strokeHex))
+        }
+        tv.background = bg
     }
 
     override fun onCreate() {
