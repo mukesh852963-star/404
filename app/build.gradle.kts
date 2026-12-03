@@ -4,8 +4,8 @@ import java.util.Locale
 import java.util.TimeZone
 
 val istTz = TimeZone.getTimeZone("Asia/Kolkata")
-val buildDateCode = (System.currentTimeMillis() / 1000L).toInt()
-val buildDateName = SimpleDateFormat("yyyy.MM.dd-HHmm", Locale.US).apply { timeZone = istTz }.format(Date())
+val buildDateCode: Int = (System.currentTimeMillis() / 1000L).toInt()
+val buildDateName: String = SimpleDateFormat("yyyy.MM.dd-HHmm", Locale.US).apply { timeZone = istTz }.format(Date())
 
 plugins {
     id("com.android.application")
@@ -14,7 +14,6 @@ plugins {
 }
 
 .toInt()
-val buildDateName = SimpleDateFormat("yyyy.MM.dd-HHmm").apply { timeZone = istTz }.format(Date())
 
 android {
     namespace = "com.example.app404"
