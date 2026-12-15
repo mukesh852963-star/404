@@ -117,8 +117,19 @@ class StatusFragment : Fragment() {
             RulesPrefs.create(context).saveServiceMode("monitor")
             refreshModeButtons()
 
+            updateStatus()
+        }
+        btnActiveMode.setOnClickListener {
+            RulesPrefs.create(context).saveServiceMode("active")
+            refreshModeButtons()
+            updateStatus()
+        }
+        modeContainer.addView(btnWatchMode)
+        modeContainer.addView(btnActiveMode)
+        val toggleParent = binding.btnToggleEngine.parent as? android.view.ViewGroup
+        val toggleIdx = toggleParent?.indexOfChild(binding.btnToggleEngine) ?: -1
         val btnReleaseUpdate = android.widget.Button(context).apply {
-            text = "Update available (v1.02+)"
+            text = "Update available"
             visibility = View.GONE
             setAllCaps(false)
             textSize = 13f
@@ -141,7 +152,8 @@ class StatusFragment : Fragment() {
             }
         }
         if (toggleParent != null && toggleIdx >= 0) {
-            toggleParent.addView(btnReleaseUpdate, toggleIdx + 1)
+            toggleParent.addView(modeContainer, toggleIdx)
+            toggleParent.addView(btnReleaseUpdate, toggleIdx + 2)
         }
 
         fun refreshReleaseUpdateButton() {
@@ -150,20 +162,6 @@ class StatusFragment : Fragment() {
         refreshReleaseUpdateButton()
         UpdateManager.checkInBackground(context) {
             refreshReleaseUpdateButton()
-        }
-            updateStatus()
-        }
-        btnActiveMode.setOnClickListener {
-            RulesPrefs.create(context).saveServiceMode("active")
-            refreshModeButtons()
-            updateStatus()
-        }
-        modeContainer.addView(btnWatchMode)
-        modeContainer.addView(btnActiveMode)
-        val toggleParent = binding.btnToggleEngine.parent as? android.view.ViewGroup
-        val toggleIdx = toggleParent?.indexOfChild(binding.btnToggleEngine) ?: -1
-        if (toggleParent != null && toggleIdx >= 0) {
-            toggleParent.addView(modeContainer, toggleIdx)
         }
         refreshModeButtons()
 
