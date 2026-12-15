@@ -11,8 +11,8 @@ android {
         applicationId = "com.example.app404"
         minSdk = 26
         targetSdk = 35
-        versionCode = 8
-        versionName = "1.08"
+        versionCode = 10
+        versionName = "1.10"
     }
 
     signingConfigs {

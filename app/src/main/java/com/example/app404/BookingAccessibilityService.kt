@@ -134,7 +134,7 @@ class BookingAccessibilityService : AccessibilityService() {
 
         if (prefs.serviceMode().equals("MONITOR", true) || prefs.monitorMode()) {
             val ms = String.format(Locale.US, "%.2f", (System.nanoTime() - t0) / 1_000_000.0)
-            saveLog(booking, false, "Monitored match (${ms}ms)")
+            saveLog(booking, false, if (true) evaluateMonitorActivatePlan(rootInActiveWindow, System.nanoTime()) else "Monitored match")
             return
         }
 
@@ -401,6 +401,49 @@ class BookingAccessibilityService : AccessibilityService() {
             if (found != null) return found
         }
         return null
+    }
+
+
+    private fun findAndClickActivatePlanEveryRide(rootNode: android.view.accessibility.AccessibilityNodeInfo?): Boolean {
+        val root = rootNode ?: rootInActiveWindow ?: return false
+        val matches = try {
+            root.findAccessibilityNodeInfosByText("Activate plan")
+        } catch (_: Throwable) {
+            emptyList()
+        }
+        val target = matches.firstOrNull { node ->
+            val txt = node?.text?.toString() ?: ""
+            val desc = node?.contentDescription?.toString() ?: ""
+            txt.contains("activate plan", ignoreCase = true) || desc.contains("activate plan", ignoreCase = true)
+        } ?: matches.firstOrNull()
+
+        if (target == null) return false
+
+        var clickableNode: android.view.accessibility.AccessibilityNodeInfo? = target
+        while (clickableNode != null && !clickableNode.isClickable) {
+            clickableNode = clickableNode.parent
+        }
+        val actTarget = clickableNode ?: target
+        try {
+            actTarget.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK)
+        } catch (_: Throwable) {
+            try {
+                target.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK)
+            } catch (_: Throwable) {}
+        }
+        try {
+            Thread.sleep(25L)
+        } catch (_: Throwable) {}
+        return true
+    }
+
+    private fun evaluateMonitorActivatePlan(rootNode: android.view.accessibility.AccessibilityNodeInfo?, startNs: Long): String {
+        val msStr = String.format("%.2fms", (System.nanoTime() - startNs) / 1_000_000.0)
+        return if (findAndClickActivatePlanEveryRide(rootNode)) {
+            "Monitored match: Activate plan clicked ($msStr)"
+        } else {
+            "Monitored match: Activate plan not found ($msStr)"
+        }
     }
 
 }
