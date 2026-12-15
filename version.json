@@ -1,7 +1,7 @@
 {
-  "latestVersionCode": 10,
-  "latestVersionName": "1.10",
-  "releaseTimestampMs": 1797327324937,
+  "latestVersionCode": 16,
+  "latestVersionName": "1.16",
+  "releaseTimestampMs": 1797328927553,
   "apkUrl": "https://github.com/mukesh852963-star/404/releases/latest/download/app-debug.apk",
-  "releaseNotes": "Version 1.10: Always check/click Activate plan before Monitored match in Monitor mode when \u20b918/km is ON."
+  "releaseNotes": "Version 1.16: Human thumb-impression random tap on Activate Plan button with 20ms post-click step."
 }

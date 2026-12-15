@@ -407,32 +407,84 @@ class BookingAccessibilityService : AccessibilityService() {
     private fun findAndClickActivatePlanEveryRide(rootNode: android.view.accessibility.AccessibilityNodeInfo?): Boolean {
         val root = rootNode ?: rootInActiveWindow ?: return false
         val matches = try {
-            root.findAccessibilityNodeInfosByText("Activate plan")
+            root.findAccessibilityNodeInfosByText("Activate Plan")
         } catch (_: Throwable) {
             emptyList()
         }
-        val target = matches.firstOrNull { node ->
-            val txt = node?.text?.toString() ?: ""
-            val desc = node?.contentDescription?.toString() ?: ""
-            txt.contains("activate plan", ignoreCase = true) || desc.contains("activate plan", ignoreCase = true)
-        } ?: matches.firstOrNull()
+        val textNode = matches.firstOrNull { node ->
+            if (node == null) return@firstOrNull false
+            val visible = try { node.isVisibleToUser } catch (_: Throwable) { true }
+            if (!visible) return@firstOrNull false
+            val txt = node.text?.toString()?.trim() ?: ""
+            val desc = node.contentDescription?.toString()?.trim() ?: ""
+            txt.equals("Activate Plan", ignoreCase = true) || desc.equals("Activate Plan", ignoreCase = true)
+        } ?: return false
 
-        if (target == null) return false
-
-        var clickableNode: android.view.accessibility.AccessibilityNodeInfo? = target
-        while (clickableNode != null && !clickableNode.isClickable) {
-            clickableNode = clickableNode.parent
+        var buttonNode: android.view.accessibility.AccessibilityNodeInfo? = textNode
+        var hops = 0
+        while (buttonNode != null && hops < 6) {
+            val isClick = try { buttonNode.isClickable } catch (_: Throwable) { false }
+            if (isClick) break
+            buttonNode = buttonNode.parent
+            hops++
         }
-        val actTarget = clickableNode ?: target
-        try {
-            actTarget.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK)
+        val target = buttonNode ?: textNode
+
+        val rect = android.graphics.Rect()
+        val hasBounds = try {
+            target.getBoundsInScreen(rect) && rect.width() > 8 && rect.height() > 8
         } catch (_: Throwable) {
+            false
+        }
+
+        var thumbGestureOk = false
+        if (hasBounds && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.N) {
+            val rng = java.util.concurrent.ThreadLocalRandom.current()
+            // Human thumb contact area spread within the visible button bounds
+            val thumbRadiusX = minOf(rect.width() * 0.25f, 36f)
+            val thumbRadiusY = minOf(rect.height() * 0.25f, 24f)
+            val offsetX = rng.nextDouble((-thumbRadiusX).toDouble(), thumbRadiusX.toDouble()).toFloat()
+            val offsetY = rng.nextDouble((-thumbRadiusY).toDouble(), thumbRadiusY.toDouble()).toFloat()
+            val padX = minOf(6f, rect.width() * 0.1f)
+            val padY = minOf(6f, rect.height() * 0.1f)
+            val tapX = (rect.exactCenterX() + offsetX).coerceIn(rect.left + padX, rect.right - padX)
+            val tapY = (rect.exactCenterY() + offsetY).coerceIn(rect.top + padY, rect.bottom - padY)
+
+            val endJitterX = rng.nextDouble(-2.0, 2.0).toFloat()
+            val endJitterY = rng.nextDouble(-2.0, 2.0).toFloat()
+            val pressDurationMs = rng.nextLong(70L, 120L)
+
+            val path = android.graphics.Path().apply {
+                moveTo(tapX, tapY)
+                lineTo(
+                    (tapX + endJitterX).coerceIn(rect.left + 2f, rect.right - 2f),
+                    (tapY + endJitterY).coerceIn(rect.top + 2f, rect.bottom - 2f)
+                )
+            }
+            val stroke = android.accessibilityservice.GestureDescription.StrokeDescription(path, 10L, pressDurationMs)
+            val gesture = android.accessibilityservice.GestureDescription.Builder().addStroke(stroke).build()
+            thumbGestureOk = try {
+                dispatchGesture(gesture, null, null)
+            } catch (_: Throwable) {
+                false
+            }
+        }
+
+        val clickOk = if (!thumbGestureOk) {
             try {
                 target.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK)
-            } catch (_: Throwable) {}
+            } catch (_: Throwable) {
+                false
+            }
+        } else {
+            true
         }
+
+        if (!clickOk) return false
+
+        // Wait at least 20 ms after clicking Activate Plan before proceeding to accept/monitor match
         try {
-            Thread.sleep(25L)
+            Thread.sleep(20L)
         } catch (_: Throwable) {}
         return true
     }
