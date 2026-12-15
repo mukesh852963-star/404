@@ -440,7 +440,6 @@ class BookingAccessibilityService : AccessibilityService() {
         var thumbGestureOk = false
         if (hasBounds && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.N) {
             val rng = java.util.concurrent.ThreadLocalRandom.current()
-            // Human thumb contact area spread within the visible button bounds
             val thumbRadiusX = minOf(rect.width() * 0.25f, 36f)
             val thumbRadiusY = minOf(rect.height() * 0.25f, 24f)
             val offsetX = rng.nextDouble((-thumbRadiusX).toDouble(), thumbRadiusX.toDouble()).toFloat()
@@ -470,19 +469,18 @@ class BookingAccessibilityService : AccessibilityService() {
             }
         }
 
-        val clickOk = if (!thumbGestureOk) {
+        val clickOk: Boolean = if (thumbGestureOk) {
+            true
+        } else {
             try {
                 target.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK)
             } catch (_: Throwable) {
                 false
             }
-        } else {
-            true
         }
 
         if (!clickOk) return false
 
-        // Wait at least 20 ms after clicking Activate Plan before proceeding to accept/monitor match
         try {
             Thread.sleep(20L)
         } catch (_: Throwable) {}

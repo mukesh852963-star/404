@@ -1,7 +1,7 @@
 {
   "latestVersionCode": 16,
   "latestVersionName": "1.16",
-  "releaseTimestampMs": 1797328927553,
+  "releaseTimestampMs": 1797329448744,
   "apkUrl": "https://github.com/mukesh852963-star/404/releases/latest/download/app-debug.apk",
-  "releaseNotes": "Version 1.16: Human thumb-impression random tap on Activate Plan button with 20ms post-click step."
+  "releaseNotes": "Version 1.16: Fix Boolean return type and bump versionCode to 16 with thumb-impression tap and 20ms delay."
 }
