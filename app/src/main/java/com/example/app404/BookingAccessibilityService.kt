@@ -568,7 +568,7 @@ class BookingAccessibilityService : AccessibilityService() {
     }
 
     private fun enforceActivatePlanAfterRules(
-        booking: Any?,
+        booking: ParsedBooking?,
         rootNode: android.view.accessibility.AccessibilityNodeInfo?,
         startNs: Long,
         isMonitorMode: Boolean
