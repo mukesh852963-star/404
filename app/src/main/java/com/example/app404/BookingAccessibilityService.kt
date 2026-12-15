@@ -579,10 +579,13 @@ class BookingAccessibilityService : AccessibilityService() {
         val clicked = findAndClickActivatePlanEveryRide(rootNode)
         if (!clicked) {
             val ms = String.format(Locale.US, "%.2f", (System.nanoTime() - startNs) / 1_000_000.0)
-            if (isMonitorMode) {
-                saveLog(booking, false, "Monitored match: Activate plan not found (${ms}ms)")
-            } else {
-                saveLog(booking, false, "Declined: Activate plan not found (${ms}ms)")
+            val b = booking
+            if (b != null) {
+                if (isMonitorMode) {
+                    saveLog(b, false, "Monitored match: Activate plan not found (${ms}ms)")
+                } else {
+                    saveLog(b, false, "Declined: Activate plan not found (${ms}ms)")
+                }
             }
             return false
         }
