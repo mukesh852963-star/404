@@ -181,7 +181,7 @@ class BookingParser {
         val rapidoNoise = setOf(
             "services", "go to", "auto boost", "online", "offline", "accept", "accept ride",
             "reject", "decline", "skip", "cancel", "close", "dismiss", "pass",
-            "auto", "bike", "cab", "parcel", "cash", "postpaid", "online payment"
+            "auto", "bike", "cab", "parcel", "order", "orders", "cash", "postpaid", "online payment"
         )
         val addrs = lines.map { it.trim() }.filter { line ->
             val l = line.lowercase()
@@ -341,7 +341,9 @@ class BookingParser {
             l.contains("surcharge") ||
             l.contains("boost") ||
             l.contains("bonus") ||
-            l.contains("fare")
+            l.matches(Regex("""^\d+\s+orders?$""", RegexOption.IGNORE_CASE)) ||
+            l == "orders" ||
+            l == "order"
     }
 
     private fun detectBookingType(text: String): String = when {
