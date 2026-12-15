@@ -13,6 +13,7 @@ data class ParsedBooking(
     val dropPickup: String,
     val pickupText: String = "",
     val dropText: String = "",
+    val fullCardText: String = "",
     val acceptButtonText: String?,
     val confidence: Float
 )
@@ -42,16 +43,29 @@ class BookingParser {
         } ?: return null
 
         val joined = lines.joinToString(" | ")
-        val fare = extractFare(joined)
+        val fullCard = lines.joinToString("\n")
+        val (totalFare, extraAmt) = extractFareBreakdown(lines)
         val allKm = extractAllDistancesKm(lines)
         val pickupKm = allKm.getOrElse(0) { 0.0 }
         val tripKm = allKm.getOrElse(1) { 0.0 }
-        if (fare == null && pickupKm == 0.0 && tripKm == 0.0) return null
+        if (totalFare == null && pickupKm == 0.0 && tripKm == 0.0) return null
 
+        val commonNoise = setOf(
+            "reject", "decline", "skip", "cancel", "close", "dismiss", "pass",
+            "accept", "accept ride", "confirm", "confirm ride", "take ride", "match",
+            "services", "go to", "auto boost", "online", "offline", "auto", "bike", "cab", "parcel", "cash", "postpaid"
+        )
         val addrs = lines.map { it.trim() }.filter { line ->
-            line.length in 6..120 && !line.startsWith("₹") &&
+            val l = line.lowercase()
+            line.length in 6..160 &&
+                l !in commonNoise &&
+                !line.startsWith("₹") &&
+                !line.startsWith("+") &&
                 !line.matches(Regex("""^[0-9.\s]+(km|kms|m|min|mins)$""", RegexOption.IGNORE_CASE))
         }.distinct()
+
+        val pText = addrs.getOrElse(0) { "" }
+        val dText = addrs.getOrElse(1) { "" }
 
         return ParsedBooking(
             appName = when {
@@ -61,14 +75,18 @@ class BookingParser {
                 else -> packageName
             },
             bookingType = detectBookingType(joined),
-            fare = fare,
+            fare = totalFare,
+            extraTip = extraAmt,
             pickupKm = pickupKm,
             tripKm = tripKm,
             dropPickup = when {
                 addrs.size >= 2 -> "Pickup: ${addrs[0]}\nDrop: ${addrs[1]}"
-                addrs.size == 1 -> "Location: ${addrs[0]}"
+                addrs.size == 1 -> "Pickup: ${addrs[0]}"
                 else -> "Ride Card"
             },
+            pickupText = pText,
+            dropText = dText,
+            fullCardText = fullCard,
             acceptButtonText = acceptText,
             confidence = 1.0f
         )
@@ -95,7 +113,8 @@ class BookingParser {
     private fun parseUber(root: AccessibilityNodeInfo, lines: List<String>): ParsedBooking? {
         val acceptText = findButtonText(root, UBER_ACCEPT) ?: return null
         val joined = lines.joinToString(" | ")
-        val fare = extractFare(joined)
+        val fullCard = lines.joinToString("\n")
+        val (totalFare, extraAmt) = extractFareBreakdown(lines)
 
         val bracketKm = mutableListOf<Double>()
         val uberDistRegex = Regex("""\(\s*([0-9]+(?:\.[0-9]+)?)\s*(km|m)\s*\)""", RegexOption.IGNORE_CASE)
@@ -110,31 +129,41 @@ class BookingParser {
         val allKm = if (bracketKm.isNotEmpty()) bracketKm else extractAllDistancesKm(lines)
         val pickupKm = allKm.getOrElse(0) { 0.0 }
         val tripKm = allKm.getOrElse(1) { 0.0 }
-        if (fare == null && pickupKm == 0.0 && tripKm == 0.0) return null
+        if (totalFare == null && pickupKm == 0.0 && tripKm == 0.0) return null
 
-        val uberNoise = setOf("auto", "uberx", "ubergo", "premier", "moto", "cash payment", "online payment", "match", "accept", "accept ride")
+        val uberNoise = setOf(
+            "auto", "uberx", "ubergo", "premier", "moto", "cash payment", "online payment",
+            "match", "accept", "accept ride", "reject", "decline", "skip", "cancel", "close", "dismiss"
+        )
         val addrs = lines.map { it.trim() }.filter { line ->
             val l = line.lowercase()
-            line.length in 6..120 &&
+            line.length in 6..160 &&
                 l !in uberNoise &&
                 !line.startsWith("₹") &&
+                !line.startsWith("+") &&
                 !line.startsWith("★") &&
                 !line.matches(Regex("""^\d+\s*mins?\s*\(.*\)$""", RegexOption.IGNORE_CASE))
         }.distinct()
 
+        val pText = addrs.getOrElse(0) { "" }
+        val dText = addrs.getOrElse(1) { "" }
         val addrText = when {
             addrs.size >= 2 -> "Pickup: ${addrs[0]}\nDrop: ${addrs[1]}"
-            addrs.size == 1 -> "Location: ${addrs[0]}"
+            addrs.size == 1 -> "Pickup: ${addrs[0]}"
             else -> "Uber Ride Card"
         }
 
         return ParsedBooking(
             appName = "Uber",
             bookingType = detectBookingType(joined),
-            fare = fare,
+            fare = totalFare,
+            extraTip = extraAmt,
             pickupKm = pickupKm,
             tripKm = tripKm,
             dropPickup = addrText,
+            pickupText = pText,
+            dropText = dText,
+            fullCardText = fullCard,
             acceptButtonText = acceptText,
             confidence = 1.0f
         )
@@ -144,34 +173,46 @@ class BookingParser {
     private fun parseRapido(root: AccessibilityNodeInfo, lines: List<String>): ParsedBooking? {
         val acceptText = findButtonText(root, RAPIDO_ACCEPT) ?: return null
         val joined = lines.joinToString(" | ")
-        val fare = extractFare(joined)
+        val fullCard = lines.joinToString("\n")
+        val (totalFare, extraAmt) = extractFareBreakdown(lines)
         val allKm = extractAllDistancesKm(lines)
         val pickupKm = allKm.getOrElse(0) { 0.0 }
         val tripKm = allKm.getOrElse(1) { 0.0 }
-        if (fare == null && pickupKm == 0.0 && tripKm == 0.0) return null
+        if (totalFare == null && pickupKm == 0.0 && tripKm == 0.0) return null
 
-        val rapidoNoise = setOf("services", "go to", "auto boost", "online", "offline", "accept", "accept ride", "auto", "bike", "cab", "parcel", "cash", "postpaid")
+        val rapidoNoise = setOf(
+            "services", "go to", "auto boost", "online", "offline", "accept", "accept ride",
+            "reject", "decline", "skip", "cancel", "close", "dismiss", "pass",
+            "auto", "bike", "cab", "parcel", "cash", "postpaid", "online payment"
+        )
         val addrs = lines.map { it.trim() }.filter { line ->
             val l = line.lowercase()
-            line.length in 6..120 &&
+            line.length in 6..160 &&
                 l !in rapidoNoise &&
                 !line.startsWith("₹") &&
+                !line.startsWith("+") &&
                 !line.matches(Regex("""^[0-9.\s]+(km|kms|m|min|mins)$""", RegexOption.IGNORE_CASE))
         }.distinct()
 
+        val pText = addrs.getOrElse(0) { "" }
+        val dText = addrs.getOrElse(1) { "" }
         val addrText = when {
             addrs.size >= 2 -> "Pickup: ${addrs[0]}\nDrop: ${addrs[1]}"
-            addrs.size == 1 -> "Location: ${addrs[0]}"
+            addrs.size == 1 -> "Pickup: ${addrs[0]}"
             else -> "Rapido Ride Card"
         }
 
         return ParsedBooking(
             appName = "Rapido",
             bookingType = detectBookingType(joined),
-            fare = fare,
+            fare = totalFare,
+            extraTip = extraAmt,
             pickupKm = pickupKm,
             tripKm = tripKm,
             dropPickup = addrText,
+            pickupText = pText,
+            dropText = dText,
+            fullCardText = fullCard,
             acceptButtonText = acceptText,
             confidence = 1.0f
         )
@@ -181,34 +222,45 @@ class BookingParser {
     private fun parseOla(root: AccessibilityNodeInfo, lines: List<String>): ParsedBooking? {
         val acceptText = findButtonText(root, OLA_ACCEPT) ?: return null
         val joined = lines.joinToString(" | ")
-        val fare = extractFare(joined)
+        val fullCard = lines.joinToString("\n")
+        val (totalFare, extraAmt) = extractFareBreakdown(lines)
         val allKm = extractAllDistancesKm(lines)
         val pickupKm = allKm.getOrElse(0) { 0.0 }
         val tripKm = allKm.getOrElse(1) { 0.0 }
-        if (fare == null && pickupKm == 0.0 && tripKm == 0.0) return null
+        if (totalFare == null && pickupKm == 0.0 && tripKm == 0.0) return null
 
-        val olaNoise = setOf("ola", "auto", "mini", "prime", "bike", "cash", "ola money", "accept", "accept ride", "confirm", "on duty", "off duty")
+        val olaNoise = setOf(
+            "ola", "auto", "mini", "prime", "bike", "cash", "ola money", "accept", "accept ride",
+            "confirm", "on duty", "off duty", "reject", "decline", "skip", "cancel", "close", "dismiss"
+        )
         val addrs = lines.map { it.trim() }.filter { line ->
             val l = line.lowercase()
-            line.length in 6..120 &&
+            line.length in 6..160 &&
                 l !in olaNoise &&
                 !line.startsWith("₹") &&
+                !line.startsWith("+") &&
                 !line.matches(Regex("""^[0-9.\s]+(km|kms|m|min|mins)$""", RegexOption.IGNORE_CASE))
         }.distinct()
 
+        val pText = addrs.getOrElse(0) { "" }
+        val dText = addrs.getOrElse(1) { "" }
         val addrText = when {
             addrs.size >= 2 -> "Pickup: ${addrs[0]}\nDrop: ${addrs[1]}"
-            addrs.size == 1 -> "Location: ${addrs[0]}"
+            addrs.size == 1 -> "Pickup: ${addrs[0]}"
             else -> "Ola Ride Card"
         }
 
         return ParsedBooking(
             appName = "Ola",
             bookingType = detectBookingType(joined),
-            fare = fare,
+            fare = totalFare,
+            extraTip = extraAmt,
             pickupKm = pickupKm,
             tripKm = tripKm,
             dropPickup = addrText,
+            pickupText = pText,
+            dropText = dText,
+            fullCardText = fullCard,
             acceptButtonText = acceptText,
             confidence = 1.0f
         )
@@ -253,10 +305,82 @@ class BookingParser {
         else -> "Auto"
     }
 
-    private fun extractFare(text: String): Double? {
+    private fun extractFareBreakdown(lines: List<String>): Pair<Double?, Double> {
+        val plusAmountRegex = Regex("""\+\s*(?:₹|rs\.?|inr)?\s*([0-9]+(?:\.[0-9]+)?)""", RegexOption.IGNORE_CASE)
+        val extraKeywordRegex = Regex("""(?:tip|extra|surge|boost|bonus|incentive|surcharge)[^0-9]{0,12}(?:₹|rs\.?|inr)?\s*([0-9]+(?:\.[0-9]+)?)""", RegexOption.IGNORE_CASE)
         val currencyRegex = Regex("""(?:₹|rs\.?|inr)\s*([0-9]+(?:\.[0-9]+)?)""", RegexOption.IGNORE_CASE)
-        val match = currencyRegex.find(text)
-        return match?.groupValues?.get(1)?.toDoubleOrNull()
+
+        var baseFare: Double? = null
+        var extraTotal = 0.0
+
+        for (raw in lines) {
+            val line = raw.trim()
+            if (line.isEmpty()) continue
+            val lower = line.lowercase()
+
+            val isExtraLine = lower.startsWith("+") ||
+                lower.contains("tip") ||
+                lower.contains("extra") ||
+                lower.contains("surge") ||
+                lower.contains("boost") ||
+                lower.contains("bonus") ||
+                lower.contains("surcharge")
+
+            if (isExtraLine) {
+                var matchedExtra = false
+                for (m in plusAmountRegex.findAll(line)) {
+                    val v = m.groupValues[1].toDoubleOrNull()
+                    if (v != null && v > 0.0 && v <= 2000.0) {
+                        extraTotal += v
+                        matchedExtra = true
+                    }
+                }
+                if (!matchedExtra) {
+                    for (m in extraKeywordRegex.findAll(line)) {
+                        val v = m.groupValues[1].toDoubleOrNull()
+                        if (v != null && v > 0.0 && v <= 2000.0) {
+                            extraTotal += v
+                            matchedExtra = true
+                        }
+                    }
+                }
+                if (!matchedExtra) {
+                    for (m in currencyRegex.findAll(line)) {
+                        val v = m.groupValues[1].toDoubleOrNull()
+                        if (v != null && v > 0.0 && v <= 2000.0) {
+                            extraTotal += v
+                        }
+                    }
+                }
+            } else {
+                // Also handle inline "+ ₹15" on the same line as base fare like "₹58 + ₹15"
+                val inlinePlus = plusAmountRegex.findAll(line).toList()
+                if (inlinePlus.isNotEmpty()) {
+                    val cleanBasePart = line.substringBefore("+")
+                    val bm = currencyRegex.find(cleanBasePart)
+                    if (baseFare == null && bm != null) {
+                        baseFare = bm.groupValues[1].toDoubleOrNull()
+                    }
+                    for (pm in inlinePlus) {
+                        val v = pm.groupValues[1].toDoubleOrNull()
+                        if (v != null && v > 0.0 && v <= 2000.0) extraTotal += v
+                    }
+                } else if (baseFare == null) {
+                    val m = currencyRegex.find(line)
+                    if (m != null) {
+                        baseFare = m.groupValues[1].toDoubleOrNull()
+                    }
+                }
+            }
+        }
+
+        val roundedExtra = Math.round(extraTotal * 100.0) / 100.0
+        val total = when {
+            baseFare != null -> Math.round((baseFare + roundedExtra) * 100.0) / 100.0
+            roundedExtra > 0.0 -> roundedExtra
+            else -> null
+        }
+        return Pair(total, roundedExtra)
     }
 
     private fun extractAllDistancesKm(lines: List<String>): List<Double> {
