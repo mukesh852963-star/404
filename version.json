@@ -1,7 +1,7 @@
 {
-  "latestVersionCode": 16,
-  "latestVersionName": "1.16",
-  "releaseTimestampMs": 1797331712173,
+  "latestVersionCode": 17,
+  "latestVersionName": "1.17",
+  "releaseTimestampMs": 1797333419886,
   "apkUrl": "https://github.com/mukesh852963-star/404/releases/latest/download/app-debug.apk",
-  "releaseNotes": "Version 1.16: Scan across active windows for bottom-sheet Activate Plan pill with right-thumb tap and 20ms delay."
+  "releaseNotes": "Version 1.17: Priority Activate Plan click after rules match when \u20b918/KM toggle is ON."
 }

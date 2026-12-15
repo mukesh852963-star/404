@@ -138,11 +138,7 @@ class BookingAccessibilityService : AccessibilityService() {
             return
         }
 
-        if (prefs.activateBeforeAccept()) {
-            val actClicked = findAndClickActivateAcrossScreen(root)
-            if (!actClicked) {
-                val ms = String.format(Locale.US, "%.2f", (System.nanoTime() - t0) / 1_000_000.0)
-                saveLog(booking, false, "Declined: Activate plan not found (${ms}ms)")
+        if (!enforceActivatePlanAfterRules(booking, root, t0, false)) {
                 return
             }
             val minDelayNs = 20_000_000L
@@ -404,6 +400,33 @@ class BookingAccessibilityService : AccessibilityService() {
     }
 
 
+    private fun isEighteenPerKmToggleEnabled(): Boolean {
+        return try {
+            val p = prefs
+            val methodNames = listOf(
+                "isEighteenPerKmEnabled",
+                "is18PerKmEnabled",
+                "isRate18Enabled",
+                "activateBeforeAccept"
+            )
+            for (name in methodNames) {
+                try {
+                    val m = p.javaClass.getMethod(name)
+                    val res = m.invoke(p)
+                    if (res is Boolean) return res
+                } catch (_: Throwable) {}
+            }
+            val sp = getSharedPreferences("app404_prefs", android.content.Context.MODE_PRIVATE)
+            val keys = listOf("eighteen_per_km", "rate_18_per_km", "is_18_per_km", "activate_before_accept")
+            for (k in keys) {
+                if (sp.contains(k)) return sp.getBoolean(k, false)
+            }
+            false
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
     private fun findAndClickActivatePlanEveryRide(rootNode: android.view.accessibility.AccessibilityNodeInfo?): Boolean {
         val dm = try {
             resources.displayMetrics
@@ -545,8 +568,41 @@ class BookingAccessibilityService : AccessibilityService() {
         return true
     }
 
+    private fun enforceActivatePlanAfterRules(
+        booking: Any?,
+        rootNode: android.view.accessibility.AccessibilityNodeInfo?,
+        startNs: Long,
+        isMonitorMode: Boolean
+    ): Boolean {
+        if (!isEighteenPerKmToggleEnabled()) {
+            return true
+        }
+        val clicked = findAndClickActivatePlanEveryRide(rootNode)
+        if (!clicked) {
+            val ms = String.format(Locale.US, "%.2f", (System.nanoTime() - startNs) / 1_000_000.0)
+            if (isMonitorMode) {
+                saveLog(booking, false, "Monitored match: Activate plan not found (${ms}ms)")
+            } else {
+                saveLog(booking, false, "Declined: Activate plan not found (${ms}ms)")
+            }
+            return false
+        }
+        val minDelayNs = 20_000_000L
+        val clickDoneNs = System.nanoTime()
+        try {
+            Thread.sleep(20L)
+        } catch (_: InterruptedException) { }
+        while ((System.nanoTime() - clickDoneNs) < minDelayNs) {
+            Thread.yield()
+        }
+        return true
+    }
+
     private fun evaluateMonitorActivatePlan(rootNode: android.view.accessibility.AccessibilityNodeInfo?, startNs: Long): String {
-        val msStr = String.format("%.2fms", (System.nanoTime() - startNs) / 1_000_000.0)
+        val msStr = String.format(Locale.US, "%.2fms", (System.nanoTime() - startNs) / 1_000_000.0)
+        if (!isEighteenPerKmToggleEnabled()) {
+            return "Monitored match ($msStr)"
+        }
         return if (findAndClickActivatePlanEveryRide(rootNode)) {
             "Monitored match: Activate plan clicked ($msStr)"
         } else {
