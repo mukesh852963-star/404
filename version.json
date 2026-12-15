@@ -1,7 +1,7 @@
 {
-  "latestVersionCode": 2,
-  "latestVersionName": "1.02",
-  "releaseTimestampMs": 1797322296686,
+  "latestVersionCode": 4,
+  "latestVersionName": "1.04",
+  "releaseTimestampMs": 1797323918111,
   "apkUrl": "https://github.com/mukesh852963-star/404/releases/latest/download/app-debug.apk",
-  "releaseNotes": "Version 1.02"
+  "releaseNotes": "Version 1.04: Activate plan click in Monitor mode with Monitored match log, no Accept click in Monitor."
 }
