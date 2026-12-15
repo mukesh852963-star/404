@@ -148,7 +148,6 @@ class BookingAccessibilityService : AccessibilityService() {
             } catch (_: InterruptedException) { }
             while ((System.nanoTime() - clickDoneNs) < minDelayNs) {
                 Thread.onSpinWait()
-            }
         }
         val clicked = findAndClickRecursive(root, ACCEPT_PATTERN)
         val ms = String.format(Locale.US, "%.2f", (System.nanoTime() - t0) / 1_000_000.0)
