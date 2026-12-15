@@ -142,12 +142,17 @@ class BookingAccessibilityService : AccessibilityService() {
             val actClicked = findAndClickActivateAcrossScreen(root)
             if (!actClicked) {
                 val ms = String.format(Locale.US, "%.2f", (System.nanoTime() - t0) / 1_000_000.0)
-                saveLog(booking, false, "Declined: Activate not found (${ms}ms)")
+                saveLog(booking, false, "Declined: Activate plan not found (${ms}ms)")
                 return
             }
+            val minDelayNs = 20_000_000L
+            val clickDoneNs = System.nanoTime()
             try {
                 Thread.sleep(20L)
             } catch (_: InterruptedException) { }
+            while ((System.nanoTime() - clickDoneNs) < minDelayNs) {
+                Thread.onSpinWait()
+            }
         }
         val clicked = findAndClickRecursive(root, ACCEPT_PATTERN)
         val ms = String.format(Locale.US, "%.2f", (System.nanoTime() - t0) / 1_000_000.0)
@@ -164,7 +169,7 @@ class BookingAccessibilityService : AccessibilityService() {
     }
 
     private fun findAndClickActivateAcrossScreen(fallbackRoot: AccessibilityNodeInfo): Boolean {
-        val actPattern = Regex("^(?i).*activate.*$")
+        val actPattern = Regex("^(?i)activate\\s*plan.*$")
         try {
             val winList = windows
             if (winList != null) {
