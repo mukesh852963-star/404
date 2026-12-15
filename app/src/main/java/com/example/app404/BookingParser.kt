@@ -86,8 +86,7 @@ class BookingParser {
             },
             pickupText = pText,
             dropText = dText,
-            fullCardText = lines.joinToString("\n")
-"),
+            fullCardText = lines.joinToString("\n"),
             acceptButtonText = acceptText,
             confidence = 1.0f
         )
@@ -163,8 +162,7 @@ class BookingParser {
             dropPickup = addrText,
             pickupText = pText,
             dropText = dText,
-            fullCardText = lines.joinToString("\n")
-"),
+            fullCardText = lines.joinToString("\n"),
             acceptButtonText = acceptText,
             confidence = 1.0f
         )
@@ -213,8 +211,7 @@ class BookingParser {
             dropPickup = addrText,
             pickupText = pText,
             dropText = dText,
-            fullCardText = lines.joinToString("\n")
-"),
+            fullCardText = lines.joinToString("\n"),
             acceptButtonText = acceptText,
             confidence = 1.0f
         )
@@ -262,8 +259,7 @@ class BookingParser {
             dropPickup = addrText,
             pickupText = pText,
             dropText = dText,
-            fullCardText = lines.joinToString("\n")
-"),
+            fullCardText = lines.joinToString("\n"),
             acceptButtonText = acceptText,
             confidence = 1.0f
         )
