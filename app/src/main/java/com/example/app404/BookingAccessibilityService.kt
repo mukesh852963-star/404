@@ -133,8 +133,7 @@ class BookingAccessibilityService : AccessibilityService() {
         }
 
         if (prefs.serviceMode().equals("MONITOR", true) || prefs.monitorMode()) {
-            val ms = String.format(Locale.US, "%.2f", (System.nanoTime() - t0) / 1_000_000.0)
-            saveLog(booking, false, if (true) evaluateMonitorActivatePlan(rootInActiveWindow, System.nanoTime()) else "Monitored match")
+            evaluateMonitorActivatePlanAndLog(booking, root, t0)
             return
         }
 
@@ -459,57 +458,70 @@ class BookingAccessibilityService : AccessibilityService() {
         val chosenRect = android.graphics.Rect()
 
         for (root in rootsToScan) {
-            val matches = try {
+            val actRegex = Regex("(?i).*activate\\s*plan.*")
+        fun collectNodes(
+            n: android.view.accessibility.AccessibilityNodeInfo?,
+            out: MutableList<android.view.accessibility.AccessibilityNodeInfo>,
+            depth: Int = 0
+        ) {
+            if (n == null || depth > 28) return
+            out.add(n)
+            val cc = try { n.childCount } catch (_: Throwable) { 0 }
+            for (i in 0 until cc) {
+                val ch = try { n.getChild(i) } catch (_: Throwable) { null }
+                if (ch != null) collectNodes(ch, out, depth + 1)
+            }
+        }
+
+        val allNodes = ArrayList<android.view.accessibility.AccessibilityNodeInfo>()
+        for (root in rootsToScan) {
+            val found = try {
                 root.findAccessibilityNodeInfosByText("Activate Plan")
             } catch (_: Throwable) {
                 emptyList()
             }
-
-            for (node in matches) {
-                if (node == null) continue
-                val visible = try { node.isVisibleToUser } catch (_: Throwable) { true }
-                if (!visible) continue
-                val txt = node.text?.toString()?.trim() ?: ""
-                val desc = node.contentDescription?.toString()?.trim() ?: ""
-                if (!txt.equals("Activate Plan", ignoreCase = true) && !desc.equals("Activate Plan", ignoreCase = true)) {
-                    continue
-                }
-
-                var buttonNode: android.view.accessibility.AccessibilityNodeInfo? = node
-                var hops = 0
-                while (buttonNode != null && hops < 8) {
-                    val isClick = try { buttonNode.isClickable } catch (_: Throwable) { false }
-                    if (isClick) break
-                    buttonNode = buttonNode.parent
-                    hops++
-                }
-                val candidate = buttonNode ?: node
-                val candVisible = try { candidate.isVisibleToUser } catch (_: Throwable) { true }
-                if (!candVisible) continue
-
-                val rect = android.graphics.Rect()
-                val gotBounds = try {
-                    candidate.getBoundsInScreen(rect)
-                    true
-                } catch (_: Throwable) {
-                    false
-                }
-                if (!gotBounds || rect.width() <= 16 || rect.height() <= 16) continue
-
-                val widthRatio = rect.width().toFloat() / screenW.toFloat()
-                val heightRatio = rect.height().toFloat() / screenH.toFloat()
-                val centerYRatio = rect.exactCenterY() / screenH.toFloat()
-                val inBottomSheetZone = centerYRatio >= (0.80f - (tolY / screenH)) &&
-                    centerYRatio <= (0.99f + (tolY / screenH)) &&
-                    rect.bottom <= (screenH + tolY).toInt()
-                val matchesPillShape = widthRatio >= 0.48f && heightRatio in 0.03f..0.14f && rect.width() > rect.height() * 1.8f
-
-                if (inBottomSheetZone && matchesPillShape) {
-                    chosenTarget = candidate
-                    chosenRect.set(rect)
-                    break
-                }
+            if (found.isNotEmpty()) {
+                for (m in found) if (m != null) allNodes.add(m)
+            } else {
+                collectNodes(root, allNodes)
             }
+        }
+
+        for (node in allNodes) {
+            val visible = try { node.isVisibleToUser } catch (_: Throwable) { true }
+            if (!visible) continue
+            val txt = node.text?.toString()?.trim() ?: ""
+            val desc = node.contentDescription?.toString()?.trim() ?: ""
+            val matchesText = (txt.isNotEmpty() && actRegex.containsMatchIn(txt)) ||
+                (desc.isNotEmpty() && actRegex.containsMatchIn(desc))
+            if (!matchesText) continue
+
+            var buttonNode: android.view.accessibility.AccessibilityNodeInfo? = node
+            var hops = 0
+            while (buttonNode != null && hops < 10) {
+                val isClick = try { buttonNode.isClickable } catch (_: Throwable) { false }
+                if (isClick) break
+                buttonNode = buttonNode.parent
+                hops++
+            }
+            val candidate = buttonNode ?: node
+            val candVisible = try { candidate.isVisibleToUser } catch (_: Throwable) { true }
+            if (!candVisible) continue
+
+            val rect = android.graphics.Rect()
+            val gotBounds = try {
+                candidate.getBoundsInScreen(rect)
+                true
+            } catch (_: Throwable) {
+                false
+            }
+            if (!gotBounds || rect.width() < 24 || rect.height() < 20) continue
+            if (rect.top < 0 || rect.bottom > (screenH + tolY).toInt()) continue
+
+            chosenTarget = candidate
+            chosenRect.set(rect)
+            break
+        }
             if (chosenTarget != null) break
         }
 
@@ -600,16 +612,32 @@ class BookingAccessibilityService : AccessibilityService() {
         return true
     }
 
-    private fun evaluateMonitorActivatePlan(rootNode: android.view.accessibility.AccessibilityNodeInfo?, startNs: Long): String {
-        val msStr = String.format(Locale.US, "%.2fms", (System.nanoTime() - startNs) / 1_000_000.0)
+    private fun evaluateMonitorActivatePlanAndLog(
+        booking: ParsedBooking,
+        rootNode: android.view.accessibility.AccessibilityNodeInfo?,
+        startNs: Long
+    ) {
         if (!isEighteenPerKmToggleEnabled()) {
-            return "Monitored match ($msStr)"
+            val msStr = String.format(Locale.US, "%.2fms", (System.nanoTime() - startNs) / 1_000_000.0)
+            saveLog(booking, false, "Monitored match ($msStr)")
+            return
         }
-        return if (findAndClickActivatePlanEveryRide(rootNode)) {
-            "Monitored match: Activate plan clicked ($msStr)"
-        } else {
-            "Monitored match: Activate plan not found ($msStr)"
+        val clicked = findAndClickActivatePlanEveryRide(rootNode)
+        if (!clicked) {
+            val ms = String.format(Locale.US, "%.2f", (System.nanoTime() - startNs) / 1_000_000.0)
+            saveLog(booking, false, "Declined: Activate plan not found (${ms}ms)")
+            return
         }
+        val minDelayNs = 20_000_000L
+        val clickDoneNs = System.nanoTime()
+        try {
+            Thread.sleep(20L)
+        } catch (_: InterruptedException) { }
+        while ((System.nanoTime() - clickDoneNs) < minDelayNs) {
+            Thread.yield()
+        }
+        val msStr = String.format(Locale.US, "%.2fms", (System.nanoTime() - startNs) / 1_000_000.0)
+        saveLog(booking, false, "Monitored match: Activate plan clicked ($msStr)")
     }
 
 }
