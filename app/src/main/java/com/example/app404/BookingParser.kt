@@ -363,48 +363,50 @@ class BookingParser {
 
         var baseFare: Double? = null
         var extraTotal = 0.0
+        var addedExtraAmount: Double? = null
 
         for (raw in lines) {
             val line = raw.trim()
             if (line.isEmpty()) continue
             val lower = line.lowercase()
 
-            val isExtraLine = lower.startsWith("+") ||
-                lower.contains("tip") ||
-                lower.contains("extra") ||
-                lower.contains("surge") ||
-                lower.contains("boost") ||
-                lower.contains("bonus") ||
-                lower.contains("surcharge")
+            val isTotalSummaryLine = lower.contains("total") || lower.contains("net fare")
+            val isExtraLine = !isTotalSummaryLine && (
+                lower.startsWith("+") ||
+                    lower.contains("tip") ||
+                    lower.contains("extra") ||
+                    lower.contains("surge") ||
+                    lower.contains("boost") ||
+                    lower.contains("bonus") ||
+                    lower.contains("surcharge")
+            )
 
             if (isExtraLine) {
-                var matchedExtra = false
-                for (m in plusAmountRegex.findAll(line)) {
-                    val v = m.groupValues[1].toDoubleOrNull()
-                    if (v != null && v > 0.0 && v <= 2000.0) {
-                        extraTotal += v
-                        matchedExtra = true
+                var lineExtra: Double? = null
+                val pm = plusAmountRegex.find(line)
+                if (pm != null) {
+                    val v = pm.groupValues[1].toDoubleOrNull()
+                    if (v != null && v > 0.0 && v <= 2000.0) lineExtra = v
+                }
+                if (lineExtra == null) {
+                    val ek = extraKeywordRegex.find(line)
+                    if (ek != null) {
+                        val v = ek.groupValues[1].toDoubleOrNull()
+                        if (v != null && v > 0.0 && v <= 2000.0) lineExtra = v
                     }
                 }
-                if (!matchedExtra) {
-                    for (m in extraKeywordRegex.findAll(line)) {
-                        val v = m.groupValues[1].toDoubleOrNull()
-                        if (v != null && v > 0.0 && v <= 2000.0) {
-                            extraTotal += v
-                            matchedExtra = true
-                        }
+                if (lineExtra == null) {
+                    val cm = currencyRegex.find(line)
+                    if (cm != null) {
+                        val v = cm.groupValues[1].toDoubleOrNull()
+                        if (v != null && v > 0.0 && v <= 2000.0) lineExtra = v
                     }
                 }
-                if (!matchedExtra) {
-                    for (m in currencyRegex.findAll(line)) {
-                        val v = m.groupValues[1].toDoubleOrNull()
-                        if (v != null && v > 0.0 && v <= 2000.0) {
-                            extraTotal += v
-                        }
-                    }
+                if (lineExtra != null && addedExtraAmount != lineExtra) {
+                    extraTotal += lineExtra
+                    addedExtraAmount = lineExtra
                 }
             } else {
-                // Also handle inline "+ ₹15" on the same line as base fare like "₹58 + ₹15"
                 val inlinePlus = plusAmountRegex.findAll(line).toList()
                 if (inlinePlus.isNotEmpty()) {
                     val cleanBasePart = line.substringBefore("+")
@@ -414,9 +416,12 @@ class BookingParser {
                     }
                     for (pm in inlinePlus) {
                         val v = pm.groupValues[1].toDoubleOrNull()
-                        if (v != null && v > 0.0 && v <= 2000.0) extraTotal += v
+                        if (v != null && v > 0.0 && v <= 2000.0 && addedExtraAmount != v) {
+                            extraTotal += v
+                            addedExtraAmount = v
+                        }
                     }
-                } else if (baseFare == null) {
+                } else if (baseFare == null && !isTotalSummaryLine) {
                     val m = currencyRegex.find(line)
                     if (m != null) {
                         baseFare = m.groupValues[1].toDoubleOrNull()
