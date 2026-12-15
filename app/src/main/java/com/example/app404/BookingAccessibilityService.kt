@@ -138,6 +138,17 @@ class BookingAccessibilityService : AccessibilityService() {
             return
         }
 
+        if (prefs.activateBeforeAccept()) {
+            val actClicked = findAndClickActivateAcrossScreen(root)
+            if (!actClicked) {
+                val ms = String.format(Locale.US, "%.2f", (System.nanoTime() - t0) / 1_000_000.0)
+                saveLog(booking, false, "Activate button not found (${ms}ms)")
+                return
+            }
+            try {
+                Thread.sleep(20L)
+            } catch (_: InterruptedException) { }
+        }
         val clicked = findAndClickRecursive(root, ACCEPT_PATTERN)
         val ms = String.format(Locale.US, "%.2f", (System.nanoTime() - t0) / 1_000_000.0)
         if (clicked) {
@@ -176,21 +187,99 @@ class BookingAccessibilityService : AccessibilityService() {
         return false
     }
 
+    private var lastThumbX: Float = -1f
+    private var lastThumbY: Float = -1f
+
+    private fun buildThumbImpressionGesture(rect: Rect, durationMs: Long): GestureDescription {
+        val padX = (rect.width() * 0.10f).toInt().coerceAtLeast(4)
+        val padY = (rect.height() * 0.10f).toInt().coerceAtLeast(4)
+        val minX = (rect.left + padX).coerceAtMost(rect.centerX()).toFloat()
+        val maxX = (rect.right - padX).coerceAtLeast(rect.centerX()).toFloat()
+        val minY = (rect.top + padY).coerceAtMost(rect.centerY()).toFloat()
+        val maxY = (rect.bottom - padY).coerceAtLeast(rect.centerY()).toFloat()
+
+        // Right-hand thumb natural bias + directional variety (left, right, up, down)
+        val zone = Random.nextInt(100)
+        val biasX = when {
+            zone < 22 -> -rect.width() * Random.nextFloat() * 0.28f   // left shift
+            zone < 62 -> rect.width() * Random.nextFloat() * 0.34f    // right-hand thumb natural side
+            else -> rect.width() * (Random.nextFloat() - 0.42f) * 0.45f
+        }
+        val biasY = when {
+            zone % 3 == 0 -> -rect.height() * Random.nextFloat() * 0.26f // upper shift
+            zone % 3 == 1 -> rect.height() * Random.nextFloat() * 0.28f  // lower shift
+            else -> rect.height() * (Random.nextFloat() - 0.45f) * 0.40f
+        }
+
+        var cx = (rect.centerX() + biasX).coerceIn(minX, maxX)
+        var cy = (rect.centerY() + biasY).coerceIn(minY, maxY)
+
+        // Avoid repeating the same pixel spot as the previous tap
+        if (lastThumbX >= 0f && lastThumbY >= 0f) {
+            var tries = 0
+            while (tries < 6 && kotlin.math.hypot((cx - lastThumbX).toDouble(), (cy - lastThumbY).toDouble()) < 14.0) {
+                cx = if (maxX > minX) (minX + Random.nextFloat() * (maxX - minX)) else rect.centerX().toFloat()
+                cy = if (maxY > minY) (minY + Random.nextFloat() * (maxY - minY)) else rect.centerY().toFloat()
+                tries++
+            }
+        }
+        lastThumbX = cx
+        lastThumbY = cy
+
+        // Variable thumb pressure -> smaller pixel footprint (light tap) vs larger pixel footprint (firm thumb press)
+        val firmPress = Random.nextBoolean()
+        val maxThumbRx = (rect.width() * 0.32f).coerceIn(12f, 46f)
+        val maxThumbRy = (rect.height() * 0.32f).coerceIn(10f, 38f)
+        val thumbRx = if (firmPress) {
+            maxThumbRx * (0.72f + Random.nextFloat() * 0.28f)
+        } else {
+            maxThumbRx * (0.35f + Random.nextFloat() * 0.32f)
+        }
+        val thumbRy = if (firmPress) {
+            maxThumbRy * (0.72f + Random.nextFloat() * 0.28f)
+        } else {
+            maxThumbRy * (0.35f + Random.nextFloat() * 0.32f)
+        }
+
+        val builder = GestureDescription.Builder()
+
+        // Primary thumb core roll (slight right-hand downward-inward micro-roll)
+        val rollDx = (thumbRx * 0.28f) * (if (Random.nextInt(100) < 70) 1f else -1f)
+        val rollDy = (thumbRy * 0.24f) * (if (Random.nextInt(100) < 65) 1f else -1f)
+        val coreEndX = (cx + rollDx).coerceIn(minX, maxX)
+        val coreEndY = (cy + rollDy).coerceIn(minY, maxY)
+        val midX = ((cx + coreEndX) / 2f + Random.nextFloat() * 4f - 2f).coerceIn(minX, maxX)
+        val midY = ((cy + coreEndY) / 2f + Random.nextFloat() * 4f - 2f).coerceIn(minY, maxY)
+
+        val corePath = Path().apply {
+            moveTo(cx, cy)
+            quadTo(midX, midY, coreEndX, coreEndY)
+        }
+        builder.addStroke(GestureDescription.StrokeDescription(corePath, 0L, durationMs))
+
+        // Surrounding thumb-pad contact area (fewer contacts on light tap, wider pad on firm press)
+        val padContacts = if (firmPress) Random.nextInt(4, 7) else Random.nextInt(2, 4)
+        for (i in 0 until padContacts) {
+            val angle = (2.0 * Math.PI * i / padContacts) + (Random.nextDouble() * 0.85 - 0.42)
+            val distScale = 0.55f + Random.nextFloat() * 0.45f
+            val px = (cx + (kotlin.math.cos(angle) * thumbRx * distScale).toFloat()).coerceIn(minX, maxX)
+            val py = (cy + (kotlin.math.sin(angle) * thumbRy * distScale).toFloat()).coerceIn(minY, maxY)
+            val pxEnd = (px + rollDx * 0.6f).coerceIn(minX, maxX)
+            val pyEnd = (py + rollDy * 0.6f).coerceIn(minY, maxY)
+            val startOffset = Random.nextLong(0L, 6L)
+            val contactDur = (durationMs - startOffset).coerceAtLeast(10L)
+            val edgePath = Path().apply {
+                moveTo(px, py)
+                lineTo(pxEnd, pyEnd)
+            }
+            builder.addStroke(GestureDescription.StrokeDescription(edgePath, startOffset, contactDur))
+        }
+
+        return builder.build()
+    }
+
     private fun tapRandomHumanPoint(rect: Rect): Boolean {
-        val padX = (rect.width() * 0.15f).toInt().coerceAtLeast(2)
-        val padY = (rect.height() * 0.15f).toInt().coerceAtLeast(2)
-        val minX = (rect.left + padX).coerceAtMost(rect.centerX())
-        val maxX = (rect.right - padX).coerceAtLeast(rect.centerX())
-        val minY = (rect.top + padY).coerceAtMost(rect.centerY())
-        val maxY = (rect.bottom - padY).coerceAtLeast(rect.centerY())
-        val startX = if (maxX > minX) Random.nextInt(minX, maxX + 1).toFloat() else rect.centerX().toFloat()
-        val startY = if (maxY > minY) Random.nextInt(minY, maxY + 1).toFloat() else rect.centerY().toFloat()
-        val endX = (startX + Random.nextInt(-2, 3)).coerceIn(minX.toFloat(), maxX.toFloat())
-        val endY = (startY + Random.nextInt(-2, 3)).coerceIn(minY.toFloat(), maxY.toFloat())
-        val path = Path().apply { moveTo(startX, startY); lineTo(endX, endY) }
-        val gesture = GestureDescription.Builder()
-            .addStroke(GestureDescription.StrokeDescription(path, 0L, Random.nextLong(12L, 26L)))
-            .build()
+        val gesture = buildThumbImpressionGesture(rect, Random.nextLong(18L, 38L))
         return dispatchGesture(gesture, null, null)
     }
 
@@ -250,18 +339,12 @@ class BookingAccessibilityService : AccessibilityService() {
         val rect = Rect(); targetNode.getBoundsInScreen(rect)
         if (rect.width() <= 4 || rect.height() <= 4) return
         val isBoost = prefs.allowPostServer()
-        val sx = (rect.width() * 0.24f).toInt().coerceAtLeast(5); val sy = (rect.height() * 0.20f).toInt().coerceAtLeast(4)
-        val x1 = (rect.centerX() + Random.nextInt(-sx, sx + 1)).coerceIn(rect.left + 6, rect.right - 6).toFloat()
-        val y1 = (rect.centerY() + Random.nextInt(-sy, sy + 1)).coerceIn(rect.top + 6, rect.bottom - 6).toFloat()
-        val mx = (x1 + Random.nextInt(-4, 5)).coerceIn(rect.left + 4f, rect.right - 4f); val my = (y1 + Random.nextInt(-3, 4)).coerceIn(rect.top + 4f, rect.bottom - 4f)
-        val x2 = (mx + Random.nextInt(-5, 6)).coerceIn(rect.left + 4f, rect.right - 4f); val y2 = (my + Random.nextInt(-4, 5)).coerceIn(rect.top + 4f, rect.bottom - 4f)
         val delay = if (isBoost) Random.nextLong(10L, 21L) else Random.nextLong(50L, 301L)
-        val dur = Random.nextLong(60L, 120L)
+        val dur = Random.nextLong(55L, 115L)
         android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
             try {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                    val p = Path().apply { moveTo(x1, y1); quadTo(mx, my, x2, y2) }
-                    dispatchGesture(GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(p, 0L, dur)).build(), null, null)
+                    dispatchGesture(buildThumbImpressionGesture(rect, dur), null, null)
                 }
             } catch (_: Throwable) { }
         }, delay)

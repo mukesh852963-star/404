@@ -89,6 +89,9 @@ class RulesPrefs(context: Context) {
     fun acceptScreenOff(): Boolean = sp.getBoolean("accept_screen_off", false)
     fun setAcceptScreenOff(v: Boolean) = sp.edit().putBoolean("accept_screen_off", v).apply()
 
+    fun activateBeforeAccept(): Boolean = sp.getBoolean("activate_before_accept", false)
+    fun setActivateBeforeAccept(v: Boolean) = sp.edit().putBoolean("activate_before_accept", v).apply()
+
     fun restoreDefaults() {
         sp.edit()
             .putBoolean("boost_service", true)
