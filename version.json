@@ -1,7 +1,7 @@
 {
   "latestVersionCode": 16,
   "latestVersionName": "1.16",
-  "releaseTimestampMs": 1797329448744,
+  "releaseTimestampMs": 1797329939869,
   "apkUrl": "https://github.com/mukesh852963-star/404/releases/latest/download/app-debug.apk",
-  "releaseNotes": "Version 1.16: Fix Boolean return type and bump versionCode to 16 with thumb-impression tap and 20ms delay."
+  "releaseNotes": "Version 1.16: Fix hasBounds Boolean expression and bump to 1.16."
 }
