@@ -1,7 +1,7 @@
 {
   "latestVersionCode": 16,
   "latestVersionName": "1.16",
-  "releaseTimestampMs": 1797329939869,
+  "releaseTimestampMs": 1797330763745,
   "apkUrl": "https://github.com/mukesh852963-star/404/releases/latest/download/app-debug.apk",
-  "releaseNotes": "Version 1.16: Fix hasBounds Boolean expression and bump to 1.16."
+  "releaseNotes": "Version 1.16: Match bottom-sheet Activate Plan pill button within +/-5% zone, right-thumb pixel tap, and 20ms step."
 }

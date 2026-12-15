@@ -406,59 +406,98 @@ class BookingAccessibilityService : AccessibilityService() {
 
     private fun findAndClickActivatePlanEveryRide(rootNode: android.view.accessibility.AccessibilityNodeInfo?): Boolean {
         val root = rootNode ?: rootInActiveWindow ?: return false
+        val dm = try {
+            resources.displayMetrics
+        } catch (_: Throwable) {
+            android.content.res.Resources.getSystem().displayMetrics
+        }
+        val screenW = dm.widthPixels.coerceAtLeast(1)
+        val screenH = dm.heightPixels.coerceAtLeast(1)
+        val tolY = screenH * 0.05f
+
         val matches = try {
             root.findAccessibilityNodeInfosByText("Activate Plan")
         } catch (_: Throwable) {
             emptyList()
         }
-        val textNode = matches.firstOrNull { node ->
-            if (node == null) return@firstOrNull false
+
+        var chosenTarget: android.view.accessibility.AccessibilityNodeInfo? = null
+        val chosenRect = android.graphics.Rect()
+
+        for (node in matches) {
+            if (node == null) continue
             val visible = try { node.isVisibleToUser } catch (_: Throwable) { true }
-            if (!visible) return@firstOrNull false
+            if (!visible) continue
             val txt = node.text?.toString()?.trim() ?: ""
             val desc = node.contentDescription?.toString()?.trim() ?: ""
-            txt.equals("Activate Plan", ignoreCase = true) || desc.equals("Activate Plan", ignoreCase = true)
-        } ?: return false
+            if (!txt.equals("Activate Plan", ignoreCase = true) && !desc.equals("Activate Plan", ignoreCase = true)) {
+                continue
+            }
 
-        var buttonNode: android.view.accessibility.AccessibilityNodeInfo? = textNode
-        var hops = 0
-        while (buttonNode != null && hops < 6) {
-            val isClick = try { buttonNode.isClickable } catch (_: Throwable) { false }
-            if (isClick) break
-            buttonNode = buttonNode.parent
-            hops++
-        }
-        val target = buttonNode ?: textNode
+            var buttonNode: android.view.accessibility.AccessibilityNodeInfo? = node
+            var hops = 0
+            while (buttonNode != null && hops < 6) {
+                val isClick = try { buttonNode.isClickable } catch (_: Throwable) { false }
+                if (isClick) break
+                buttonNode = buttonNode.parent
+                hops++
+            }
+            val candidate = buttonNode ?: continue
+            val candClickable = try { candidate.isClickable } catch (_: Throwable) { false }
+            val candVisible = try { candidate.isVisibleToUser } catch (_: Throwable) { true }
+            if (!candClickable || !candVisible) continue
 
-        val rect = android.graphics.Rect()
-        val hasBounds: Boolean = try {
-            target.getBoundsInScreen(rect)
-            (rect.width() > 8 && rect.height() > 8)
-        } catch (_: Throwable) {
-            false
+            val rect = android.graphics.Rect()
+            val gotBounds = try {
+                candidate.getBoundsInScreen(rect)
+                true
+            } catch (_: Throwable) {
+                false
+            }
+            if (!gotBounds) continue
+
+            // Bottom-sheet yellow pill button bounds (~85%-96% vertical band with +/-5% tolerance, wide pill width, button height)
+            val widthRatio = rect.width().toFloat() / screenW.toFloat()
+            val heightRatio = rect.height().toFloat() / screenH.toFloat()
+            val centerYRatio = rect.exactCenterY() / screenH.toFloat()
+            val inBottomSheetZone = centerYRatio >= (0.82f - (tolY / screenH)) &&
+                centerYRatio <= (0.985f + (tolY / screenH)) &&
+                rect.bottom <= (screenH + tolY).toInt()
+            val matchesPillShape = widthRatio >= 0.55f && heightRatio in 0.035f..0.12f && rect.width() > rect.height() * 2
+
+            if (inBottomSheetZone && matchesPillShape) {
+                chosenTarget = candidate
+                chosenRect.set(rect)
+                break
+            }
         }
+
+        val target = chosenTarget ?: return false
 
         var thumbGestureOk = false
-        if (hasBounds && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.N) {
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.N) {
             val rng = java.util.concurrent.ThreadLocalRandom.current()
-            val thumbRadiusX = minOf(rect.width() * 0.25f, 36f)
-            val thumbRadiusY = minOf(rect.height() * 0.25f, 24f)
-            val offsetX = rng.nextDouble((-thumbRadiusX).toDouble(), thumbRadiusX.toDouble()).toFloat()
-            val offsetY = rng.nextDouble((-thumbRadiusY).toDouble(), thumbRadiusY.toDouble()).toFloat()
-            val padX = minOf(6f, rect.width() * 0.1f)
-            val padY = minOf(6f, rect.height() * 0.1f)
-            val tapX = (rect.exactCenterX() + offsetX).coerceIn(rect.left + padX, rect.right - padX)
-            val tapY = (rect.exactCenterY() + offsetY).coerceIn(rect.top + padY, rect.bottom - padY)
+            // Right thumb impression footprint in pixels (~56px x 44px contact zone within button bounds)
+            val rightThumbHalfW = minOf(chosenRect.width() * 0.22f, 28f)
+            val rightThumbHalfH = minOf(chosenRect.height() * 0.30f, 22f)
+            val biasRightX = minOf(chosenRect.width() * 0.06f, 10f)
+            val offsetX = rng.nextDouble((-rightThumbHalfW).toDouble(), rightThumbHalfW.toDouble()).toFloat() + biasRightX
+            val offsetY = rng.nextDouble((-rightThumbHalfH).toDouble(), rightThumbHalfH.toDouble()).toFloat()
 
-            val endJitterX = rng.nextDouble(-2.0, 2.0).toFloat()
+            val padX = minOf(8f, chosenRect.width() * 0.08f)
+            val padY = minOf(6f, chosenRect.height() * 0.12f)
+            val tapX = (chosenRect.exactCenterX() + offsetX).coerceIn(chosenRect.left + padX, chosenRect.right - padX)
+            val tapY = (chosenRect.exactCenterY() + offsetY).coerceIn(chosenRect.top + padY, chosenRect.bottom - padY)
+
+            val endJitterX = rng.nextDouble(-2.5, 2.5).toFloat()
             val endJitterY = rng.nextDouble(-2.0, 2.0).toFloat()
-            val pressDurationMs = rng.nextLong(70L, 120L)
+            val pressDurationMs = rng.nextLong(75L, 125L)
 
             val path = android.graphics.Path().apply {
                 moveTo(tapX, tapY)
                 lineTo(
-                    (tapX + endJitterX).coerceIn(rect.left + 2f, rect.right - 2f),
-                    (tapY + endJitterY).coerceIn(rect.top + 2f, rect.bottom - 2f)
+                    (tapX + endJitterX).coerceIn(chosenRect.left + 2f, chosenRect.right - 2f),
+                    (tapY + endJitterY).coerceIn(chosenRect.top + 2f, chosenRect.bottom - 2f)
                 )
             }
             val stroke = android.accessibilityservice.GestureDescription.StrokeDescription(path, 10L, pressDurationMs)
