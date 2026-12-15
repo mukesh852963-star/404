@@ -142,7 +142,7 @@ class BookingAccessibilityService : AccessibilityService() {
             val actClicked = findAndClickActivateAcrossScreen(root)
             if (!actClicked) {
                 val ms = String.format(Locale.US, "%.2f", (System.nanoTime() - t0) / 1_000_000.0)
-                saveLog(booking, false, "Activate button not found (${ms}ms)")
+                saveLog(booking, false, "Declined: Activate not found (${ms}ms)")
                 return
             }
             try {
@@ -161,6 +161,27 @@ class BookingAccessibilityService : AccessibilityService() {
         } else {
             saveLog(booking, false, "Accept button not clickable (${ms}ms)")
         }
+    }
+
+    private fun findAndClickActivateAcrossScreen(fallbackRoot: AccessibilityNodeInfo): Boolean {
+        val actPattern = Regex("^(?i).*activate.*$")
+        try {
+            val winList = windows
+            if (winList != null) {
+                for (w in winList) {
+                    val wRoot = w?.root
+                    if (wRoot != null && findAndClickRecursive(wRoot, actPattern)) {
+                        return true
+                    }
+                }
+            }
+        } catch (_: Throwable) { }
+        try {
+            rootInActiveWindow?.let { activeRoot ->
+                if (findAndClickRecursive(activeRoot, actPattern)) return true
+            }
+        } catch (_: Throwable) { }
+        return findAndClickRecursive(fallbackRoot, actPattern)
     }
 
     private fun findAndClickRecursive(node: AccessibilityNodeInfo?, pattern: Regex): Boolean {
