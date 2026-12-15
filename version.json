@@ -1,7 +1,7 @@
 {
-  "latestVersionCode": 4,
-  "latestVersionName": "1.04",
-  "releaseTimestampMs": 1797323918111,
+  "latestVersionCode": 5,
+  "latestVersionName": "1.05",
+  "releaseTimestampMs": 1797325190083,
   "apkUrl": "https://github.com/mukesh852963-star/404/releases/latest/download/app-debug.apk",
-  "releaseNotes": "Version 1.04: Activate plan click in Monitor mode with Monitored match log, no Accept click in Monitor."
+  "releaseNotes": "Version 1.05: Lock pickup/drop parsing, show full ride card in log, keep \u20b918/km Activate plan rule."
 }
