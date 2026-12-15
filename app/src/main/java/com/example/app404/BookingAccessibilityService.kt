@@ -431,8 +431,9 @@ class BookingAccessibilityService : AccessibilityService() {
         val target = buttonNode ?: textNode
 
         val rect = android.graphics.Rect()
-        val hasBounds = try {
-            target.getBoundsInScreen(rect) && rect.width() > 8 && rect.height() > 8
+        val hasBounds: Boolean = try {
+            target.getBoundsInScreen(rect)
+            (rect.width() > 8 && rect.height() > 8)
         } catch (_: Throwable) {
             false
         }
