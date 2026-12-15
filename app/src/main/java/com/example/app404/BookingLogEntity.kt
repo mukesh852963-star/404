@@ -12,6 +12,7 @@ data class BookingLogEntity(
     val pickupKm: Double,
     val tripKm: Double,
     val dropPickup: String,
+    val fullCardText: String = "",
     val status: String,
     val reason: String,
     val timestamp: Long = System.currentTimeMillis()

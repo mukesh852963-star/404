@@ -39,8 +39,7 @@ class BookingLogAdapter : RecyclerView.Adapter<BookingLogAdapter.ViewHolder>() {
             binding.tvFare.text = "₹$fareStr"
             binding.tvPickupKm.text = "Pickup: ${pickStr} km"
             binding.tvTripKm.text = "  |  Trip: ${tripStr} km"
-            val fullCard = try { entity.fullCardText } catch (_: Throwable) { "" }
-            binding.tvDropPickup.text = if (fullCard.isNotBlank()) fullCard else entity.dropPickup
+            binding.tvDropPickup.text = if (entity.fullCardText.isNotBlank()) entity.fullCardText else entity.dropPickup
 
             val cleanStatus = when {
                 entity.reason.contains("Monitor", ignoreCase = true) -> "WATCH  "

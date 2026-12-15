@@ -89,10 +89,12 @@ class ShizukuEngine(private val context: Context) {
         if (declineReason == null) {
             writer.println("TAP:${parts[3]},${parts[4]}")
             lastSignature = sig; lastActionTime = now
-            dao.insert(BookingLogEntity(appName = booking.appName, fare = booking.fare ?: 0.0, pickupKm = booking.pickupKm, tripKm = booking.tripKm, dropPickup = booking.dropPickup, status = "ACCEPTED", reason = "Shizuku Fast-Accept (<10ms)"))
+            dao.insert(BookingLogEntity(appName = booking.appName, fare = booking.fare ?: 0.0, pickupKm = booking.pickupKm, tripKm = booking.tripKm, dropPickup = booking.dropPickup,
+                        fullCardText = booking.fullCardText, status = "ACCEPTED", reason = "Shizuku Fast-Accept (<10ms)"))
         } else {
             lastSignature = sig; lastActionTime = now
-            dao.insert(BookingLogEntity(appName = booking.appName, fare = booking.fare ?: 0.0, pickupKm = booking.pickupKm, tripKm = booking.tripKm, dropPickup = booking.dropPickup, status = "DECLINED", reason = declineReason))
+            dao.insert(BookingLogEntity(appName = booking.appName, fare = booking.fare ?: 0.0, pickupKm = booking.pickupKm, tripKm = booking.tripKm, dropPickup = booking.dropPickup,
+                        fullCardText = booking.fullCardText, status = "DECLINED", reason = declineReason))
         }
     }
 }

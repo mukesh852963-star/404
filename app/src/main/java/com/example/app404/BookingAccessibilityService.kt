@@ -319,6 +319,7 @@ class BookingAccessibilityService : AccessibilityService() {
                         pickupKm = booking.pickupKm,
                         tripKm = booking.tripKm,
                         dropPickup = booking.dropPickup,
+                        fullCardText = booking.fullCardText,
                         status = if (accepted) "ACCEPTED" else "SKIPPED",
                         reason = reason,
                         timestamp = System.currentTimeMillis()

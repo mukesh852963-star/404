@@ -1,7 +1,7 @@
 {
   "latestVersionCode": 7,
   "latestVersionName": "1.07",
-  "releaseTimestampMs": 1797325898211,
+  "releaseTimestampMs": 1797326236318,
   "apkUrl": "https://github.com/mukesh852963-star/404/releases/latest/download/app-debug.apk",
-  "releaseNotes": "Version 1.07: Remove stray quote/paren after fullCardText in BookingParser, keep full card log & \u20b918/km rule."
+  "releaseNotes": "Version 1.07: Add fullCardText to BookingLogEntity & logs, keep pickup/drop locked and \u20b918/km rule."
 }
