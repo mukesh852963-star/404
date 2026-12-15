@@ -116,6 +116,41 @@ class StatusFragment : Fragment() {
         btnWatchMode.setOnClickListener {
             RulesPrefs.create(context).saveServiceMode("monitor")
             refreshModeButtons()
+
+        val btnReleaseUpdate = android.widget.Button(context).apply {
+            text = "Update available (v1.02+)"
+            visibility = View.GONE
+            setAllCaps(false)
+            textSize = 13f
+            setTextColor(android.graphics.Color.WHITE)
+            background = android.graphics.drawable.GradientDrawable().apply {
+                cornerRadius = 24f
+                setColor(android.graphics.Color.parseColor("#16A34A"))
+            }
+            val lp = android.widget.LinearLayout.LayoutParams(
+                android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
+                android.widget.LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                topMargin = 16
+                bottomMargin = 12
+            }
+            layoutParams = lp
+            setOnClickListener {
+                Toast.makeText(context, "Checking release update...", Toast.LENGTH_SHORT).show()
+                UpdateManager.checkInBackground(context)
+            }
+        }
+        if (toggleParent != null && toggleIdx >= 0) {
+            toggleParent.addView(btnReleaseUpdate, toggleIdx + 1)
+        }
+
+        fun refreshReleaseUpdateButton() {
+            btnReleaseUpdate.visibility = if (UpdateManager.isUpdateAvailable(context)) View.VISIBLE else View.GONE
+        }
+        refreshReleaseUpdateButton()
+        UpdateManager.checkInBackground(context) {
+            refreshReleaseUpdateButton()
+        }
             updateStatus()
         }
         btnActiveMode.setOnClickListener {
