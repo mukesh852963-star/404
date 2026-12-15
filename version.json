@@ -1,7 +1,7 @@
 {
-  "latestVersionCode": 7,
-  "latestVersionName": "1.07",
-  "releaseTimestampMs": 1797326236318,
+  "latestVersionCode": 8,
+  "latestVersionName": "1.08",
+  "releaseTimestampMs": 1797326638965,
   "apkUrl": "https://github.com/mukesh852963-star/404/releases/latest/download/app-debug.apk",
-  "releaseNotes": "Version 1.07: Add fullCardText to BookingLogEntity & logs, keep pickup/drop locked and \u20b918/km rule."
+  "releaseNotes": "Version 1.08: Fix Room migration crash on startup after fullCardText log migration, keep pickup/drop locked and \u20b918/km rule."
 }
