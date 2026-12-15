@@ -405,7 +405,6 @@ class BookingAccessibilityService : AccessibilityService() {
 
 
     private fun findAndClickActivatePlanEveryRide(rootNode: android.view.accessibility.AccessibilityNodeInfo?): Boolean {
-        val root = rootNode ?: rootInActiveWindow ?: return false
         val dm = try {
             resources.displayMetrics
         } catch (_: Throwable) {
@@ -415,61 +414,81 @@ class BookingAccessibilityService : AccessibilityService() {
         val screenH = dm.heightPixels.coerceAtLeast(1)
         val tolY = screenH * 0.05f
 
-        val matches = try {
-            root.findAccessibilityNodeInfosByText("Activate Plan")
-        } catch (_: Throwable) {
-            emptyList()
+        val rootsToScan = ArrayList<android.view.accessibility.AccessibilityNodeInfo>()
+        fun addRoot(n: android.view.accessibility.AccessibilityNodeInfo?) {
+            if (n != null && rootsToScan.none { it === n }) {
+                rootsToScan.add(n)
+            }
         }
+        addRoot(rootNode)
+        addRoot(try { rootInActiveWindow } catch (_: Throwable) { null })
+        try {
+            val winList = windows
+            if (winList != null) {
+                for (w in winList) {
+                    addRoot(try { w?.root } catch (_: Throwable) { null })
+                }
+            }
+        } catch (_: Throwable) {}
+
+        if (rootsToScan.isEmpty()) return false
 
         var chosenTarget: android.view.accessibility.AccessibilityNodeInfo? = null
         val chosenRect = android.graphics.Rect()
 
-        for (node in matches) {
-            if (node == null) continue
-            val visible = try { node.isVisibleToUser } catch (_: Throwable) { true }
-            if (!visible) continue
-            val txt = node.text?.toString()?.trim() ?: ""
-            val desc = node.contentDescription?.toString()?.trim() ?: ""
-            if (!txt.equals("Activate Plan", ignoreCase = true) && !desc.equals("Activate Plan", ignoreCase = true)) {
-                continue
-            }
-
-            var buttonNode: android.view.accessibility.AccessibilityNodeInfo? = node
-            var hops = 0
-            while (buttonNode != null && hops < 6) {
-                val isClick = try { buttonNode.isClickable } catch (_: Throwable) { false }
-                if (isClick) break
-                buttonNode = buttonNode.parent
-                hops++
-            }
-            val candidate = buttonNode ?: continue
-            val candClickable = try { candidate.isClickable } catch (_: Throwable) { false }
-            val candVisible = try { candidate.isVisibleToUser } catch (_: Throwable) { true }
-            if (!candClickable || !candVisible) continue
-
-            val rect = android.graphics.Rect()
-            val gotBounds = try {
-                candidate.getBoundsInScreen(rect)
-                true
+        for (root in rootsToScan) {
+            val matches = try {
+                root.findAccessibilityNodeInfosByText("Activate Plan")
             } catch (_: Throwable) {
-                false
+                emptyList()
             }
-            if (!gotBounds) continue
 
-            // Bottom-sheet yellow pill button bounds (~85%-96% vertical band with +/-5% tolerance, wide pill width, button height)
-            val widthRatio = rect.width().toFloat() / screenW.toFloat()
-            val heightRatio = rect.height().toFloat() / screenH.toFloat()
-            val centerYRatio = rect.exactCenterY() / screenH.toFloat()
-            val inBottomSheetZone = centerYRatio >= (0.82f - (tolY / screenH)) &&
-                centerYRatio <= (0.985f + (tolY / screenH)) &&
-                rect.bottom <= (screenH + tolY).toInt()
-            val matchesPillShape = widthRatio >= 0.55f && heightRatio in 0.035f..0.12f && rect.width() > rect.height() * 2
+            for (node in matches) {
+                if (node == null) continue
+                val visible = try { node.isVisibleToUser } catch (_: Throwable) { true }
+                if (!visible) continue
+                val txt = node.text?.toString()?.trim() ?: ""
+                val desc = node.contentDescription?.toString()?.trim() ?: ""
+                if (!txt.equals("Activate Plan", ignoreCase = true) && !desc.equals("Activate Plan", ignoreCase = true)) {
+                    continue
+                }
 
-            if (inBottomSheetZone && matchesPillShape) {
-                chosenTarget = candidate
-                chosenRect.set(rect)
-                break
+                var buttonNode: android.view.accessibility.AccessibilityNodeInfo? = node
+                var hops = 0
+                while (buttonNode != null && hops < 8) {
+                    val isClick = try { buttonNode.isClickable } catch (_: Throwable) { false }
+                    if (isClick) break
+                    buttonNode = buttonNode.parent
+                    hops++
+                }
+                val candidate = buttonNode ?: node
+                val candVisible = try { candidate.isVisibleToUser } catch (_: Throwable) { true }
+                if (!candVisible) continue
+
+                val rect = android.graphics.Rect()
+                val gotBounds = try {
+                    candidate.getBoundsInScreen(rect)
+                    true
+                } catch (_: Throwable) {
+                    false
+                }
+                if (!gotBounds || rect.width() <= 16 || rect.height() <= 16) continue
+
+                val widthRatio = rect.width().toFloat() / screenW.toFloat()
+                val heightRatio = rect.height().toFloat() / screenH.toFloat()
+                val centerYRatio = rect.exactCenterY() / screenH.toFloat()
+                val inBottomSheetZone = centerYRatio >= (0.80f - (tolY / screenH)) &&
+                    centerYRatio <= (0.99f + (tolY / screenH)) &&
+                    rect.bottom <= (screenH + tolY).toInt()
+                val matchesPillShape = widthRatio >= 0.48f && heightRatio in 0.03f..0.14f && rect.width() > rect.height() * 1.8f
+
+                if (inBottomSheetZone && matchesPillShape) {
+                    chosenTarget = candidate
+                    chosenRect.set(rect)
+                    break
+                }
             }
+            if (chosenTarget != null) break
         }
 
         val target = chosenTarget ?: return false
@@ -477,7 +496,6 @@ class BookingAccessibilityService : AccessibilityService() {
         var thumbGestureOk = false
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.N) {
             val rng = java.util.concurrent.ThreadLocalRandom.current()
-            // Right thumb impression footprint in pixels (~56px x 44px contact zone within button bounds)
             val rightThumbHalfW = minOf(chosenRect.width() * 0.22f, 28f)
             val rightThumbHalfH = minOf(chosenRect.height() * 0.30f, 22f)
             val biasRightX = minOf(chosenRect.width() * 0.06f, 10f)
