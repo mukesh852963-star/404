@@ -46,8 +46,7 @@ class BookingParser {
         val fullCard = lines.joinToString("\n")
         val (totalFare, extraAmt) = extractFareBreakdown(lines)
         val allKm = extractAllDistancesKm(lines)
-        val pickupKm = allKm.getOrElse(0) { 0.0 }
-        val tripKm = allKm.getOrElse(1) { 0.0 }
+        val (pickupKm, tripKm) = resolvePickupAndTripKm(lines, allKm)
         if (totalFare == null && pickupKm == 0.0 && tripKm == 0.0) return null
 
         val commonNoise = setOf(
@@ -61,6 +60,7 @@ class BookingParser {
                 l !in commonNoise &&
                 !line.startsWith("₹") &&
                 !line.startsWith("+") &&
+                !isExtraOrFareNoiseLine(line) &&
                 !line.matches(Regex("""^[0-9.\s]+(km|kms|m|min|mins)$""", RegexOption.IGNORE_CASE))
         }.distinct()
 
@@ -127,8 +127,7 @@ class BookingParser {
             }
         }
         val allKm = if (bracketKm.isNotEmpty()) bracketKm else extractAllDistancesKm(lines)
-        val pickupKm = allKm.getOrElse(0) { 0.0 }
-        val tripKm = allKm.getOrElse(1) { 0.0 }
+        val (pickupKm, tripKm) = resolvePickupAndTripKm(lines, allKm)
         if (totalFare == null && pickupKm == 0.0 && tripKm == 0.0) return null
 
         val uberNoise = setOf(
@@ -176,8 +175,7 @@ class BookingParser {
         val fullCard = lines.joinToString("\n")
         val (totalFare, extraAmt) = extractFareBreakdown(lines)
         val allKm = extractAllDistancesKm(lines)
-        val pickupKm = allKm.getOrElse(0) { 0.0 }
-        val tripKm = allKm.getOrElse(1) { 0.0 }
+        val (pickupKm, tripKm) = resolvePickupAndTripKm(lines, allKm)
         if (totalFare == null && pickupKm == 0.0 && tripKm == 0.0) return null
 
         val rapidoNoise = setOf(
@@ -191,6 +189,7 @@ class BookingParser {
                 l !in rapidoNoise &&
                 !line.startsWith("₹") &&
                 !line.startsWith("+") &&
+                !isExtraOrFareNoiseLine(line) &&
                 !line.matches(Regex("""^[0-9.\s]+(km|kms|m|min|mins)$""", RegexOption.IGNORE_CASE))
         }.distinct()
 
@@ -225,8 +224,7 @@ class BookingParser {
         val fullCard = lines.joinToString("\n")
         val (totalFare, extraAmt) = extractFareBreakdown(lines)
         val allKm = extractAllDistancesKm(lines)
-        val pickupKm = allKm.getOrElse(0) { 0.0 }
-        val tripKm = allKm.getOrElse(1) { 0.0 }
+        val (pickupKm, tripKm) = resolvePickupAndTripKm(lines, allKm)
         if (totalFare == null && pickupKm == 0.0 && tripKm == 0.0) return null
 
         val olaNoise = setOf(
@@ -239,6 +237,7 @@ class BookingParser {
                 l !in olaNoise &&
                 !line.startsWith("₹") &&
                 !line.startsWith("+") &&
+                !isExtraOrFareNoiseLine(line) &&
                 !line.matches(Regex("""^[0-9.\s]+(km|kms|m|min|mins)$""", RegexOption.IGNORE_CASE))
         }.distinct()
 
@@ -293,6 +292,56 @@ class BookingParser {
             if (found != null) return found
         }
         return null
+    }
+
+    private fun resolvePickupAndTripKm(lines: List<String>, rawDistances: List<Double>): Pair<Double, Double> {
+        var labeledPickup: Double? = null
+        var labeledTrip: Double? = null
+        val distRegex = Regex("""([0-9]+(?:\.[0-9]+)?)\s*(km|kms|m|mtr|meters?)\b""", RegexOption.IGNORE_CASE)
+
+        for (raw in lines) {
+            val line = raw.trim()
+            if (line.isEmpty()) continue
+            val lower = line.lowercase()
+            for (m in distRegex.findAll(line)) {
+                val value = m.groupValues[1].toDoubleOrNull() ?: continue
+                val unit = m.groupValues[2].lowercase()
+                val km = if (unit == "m" || unit.startsWith("mtr") || unit.startsWith("meter")) value / 1000.0 else value
+                if (km !in 0.01..250.0) continue
+                val rounded = Math.round(km * 100.0) / 100.0
+                when {
+                    lower.contains("drop") || lower.contains("trip") || lower.contains("to ") || lower.endsWith(" to") -> {
+                        if (labeledTrip == null) labeledTrip = rounded
+                    }
+                    lower.contains("pickup") || lower.contains("pick") || lower.contains("away") || lower.contains("from") -> {
+                        if (labeledPickup == null) labeledPickup = rounded
+                    }
+                }
+            }
+        }
+
+        if (labeledPickup != null || labeledTrip != null) {
+            val p = labeledPickup ?: rawDistances.firstOrNull { it != labeledTrip } ?: 0.0
+            val t = labeledTrip ?: rawDistances.firstOrNull { it != p } ?: 0.0
+            return Pair(p, t)
+        }
+
+        val first = rawDistances.getOrElse(0) { 0.0 }
+        val second = rawDistances.getOrElse(1) { 0.0 }
+        return Pair(first, second)
+    }
+
+    private fun isExtraOrFareNoiseLine(line: String): Boolean {
+        val l = line.trim().lowercase()
+        if (l.isEmpty()) return false
+        return l.contains("customer added") ||
+            l.contains("extra") ||
+            l.contains("tip") ||
+            l.contains("surge") ||
+            l.contains("surcharge") ||
+            l.contains("boost") ||
+            l.contains("bonus") ||
+            l.contains("fare")
     }
 
     private fun detectBookingType(text: String): String = when {
