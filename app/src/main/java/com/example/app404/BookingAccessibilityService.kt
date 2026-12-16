@@ -137,16 +137,19 @@ class BookingAccessibilityService : AccessibilityService() {
             return
         }
 
-        if (!enforceActivatePlanAfterRules(booking, root, t0, false)) {
+        val activateFlowActive = isEighteenPerKmToggleEnabled()
+        if (activateFlowActive) {
+            if (!enforceActivatePlanAfterRules(booking, root, t0, false)) {
                 return
             }
-            val minDelayNs = 20_000_000L
+            val minDelayNs = 50_000_000L
             val clickDoneNs = System.nanoTime()
             try {
-                Thread.sleep(20L)
+                Thread.sleep(50L)
             } catch (_: InterruptedException) { }
             while ((System.nanoTime() - clickDoneNs) < minDelayNs) {
                 Thread.onSpinWait()
+            }
         }
         val clicked = findAndClickRecursive(root, ACCEPT_PATTERN)
         val ms = String.format(Locale.US, "%.2f", (System.nanoTime() - t0) / 1_000_000.0)
@@ -156,9 +159,11 @@ class BookingAccessibilityService : AccessibilityService() {
                 tts?.speak("Ride accepted $fareText", TextToSpeech.QUEUE_FLUSH, null, "ride_ok")
             }
             if (prefs.goToAutoOff() && prefs.goToEnabled()) prefs.setGoToEnabled(false)
-            saveLog(booking, true, "Accepted (${ms}ms)")
+            val okLabel = if (activateFlowActive) "Click (${ms}ms)" else "Accepted (${ms}ms)"
+            saveLog(booking, true, okLabel)
         } else {
-            saveLog(booking, false, "Accept button not clickable (${ms}ms)")
+            val failLabel = if (activateFlowActive) "Miss (${ms}ms)" else "Accept button not clickable (${ms}ms)"
+            saveLog(booking, false, failLabel)
         }
     }
 

@@ -1,0 +1,39 @@
+version: 2.1
+
+executors:
+  android-executor:
+    docker:
+      - image: cimg/android:2024.01
+    resource_class: medium
+    environment:
+      TERM: dumb
+      GRADLE_OPTS: "-Dorg.gradle.daemon=false -Dorg.gradle.workers.max=2"
+      _JAVA_OPTIONS: "-Xmx2048m -XX:+HeapDumpOnOutOfMemoryError"
+
+jobs:
+  build-android:
+    executor: android-executor
+    steps:
+      - checkout
+      - run:
+          name: Build Debug APK
+          command: |
+            if [ -x "./gradlew" ]; then
+              ./gradlew assembleDebug --stacktrace
+            elif [ -f "./gradlew" ]; then
+              chmod +x ./gradlew && ./gradlew assembleDebug --stacktrace
+            else
+              gradle assembleDebug --stacktrace
+            fi
+      - store_artifacts:
+          path: app/build/outputs/apk/debug
+          destination: apk-debug
+
+workflows:
+  version: 2
+  build-and-push:
+    jobs:
+      - build-android:
+          filters:
+            branches:
+              only: main
