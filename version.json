@@ -1,7 +1,7 @@
 {
-  "latestVersionCode": 19,
-  "latestVersionName": "1.19",
+  "latestVersionCode": 20,
+  "latestVersionName": "1.20",
   "releaseTimestampMs": 1797421274121,
   "apkUrl": "https://github.com/mukesh852963-star/404/releases/latest/download/app-debug.apk",
-  "releaseNotes": "Version 1.19: Type-in login gate update."
+  "releaseNotes": "Version 1.20: Fast activate-plan lookup/tap and 50ms post-click delay."
 }
