@@ -1,7 +1,7 @@
 {
-  "latestVersionCode": 18,
-  "latestVersionName": "1.18",
+  "latestVersionCode": 19,
+  "latestVersionName": "1.19",
   "releaseTimestampMs": 1797421274121,
   "apkUrl": "https://github.com/mukesh852963-star/404/releases/latest/download/app-debug.apk",
-  "releaseNotes": "Version 1.18: Login gate update."
+  "releaseNotes": "Version 1.19: Type-in login gate update."
 }
