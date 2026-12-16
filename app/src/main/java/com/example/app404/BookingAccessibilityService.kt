@@ -431,101 +431,92 @@ class BookingAccessibilityService : AccessibilityService() {
         } catch (_: Throwable) {
             android.content.res.Resources.getSystem().displayMetrics
         }
-        val screenW = dm.widthPixels.coerceAtLeast(1)
         val screenH = dm.heightPixels.coerceAtLeast(1)
         val tolY = screenH * 0.05f
+        val actRegex = Regex("(?i).*activate\\s*plan.*")
 
-        val rootsToScan = ArrayList<android.view.accessibility.AccessibilityNodeInfo>()
-        fun addRoot(n: android.view.accessibility.AccessibilityNodeInfo?) {
-            if (n != null && rootsToScan.none { it === n }) {
-                rootsToScan.add(n)
-            }
-        }
-        addRoot(rootNode)
-        addRoot(try { rootInActiveWindow } catch (_: Throwable) { null })
-        try {
-            val winList = windows
-            if (winList != null) {
-                for (w in winList) {
-                    addRoot(try { w?.root } catch (_: Throwable) { null })
-                }
-            }
-        } catch (_: Throwable) {}
-
-        if (rootsToScan.isEmpty()) return false
-
-        var chosenTarget: android.view.accessibility.AccessibilityNodeInfo? = null
-        val chosenRect = android.graphics.Rect()
-
-        for (root in rootsToScan) {
-            val actRegex = Regex("(?i).*activate\\s*plan.*")
-        fun collectNodes(
-            n: android.view.accessibility.AccessibilityNodeInfo?,
-            out: MutableList<android.view.accessibility.AccessibilityNodeInfo>,
-            depth: Int = 0
-        ) {
-            if (n == null || depth > 28) return
-            out.add(n)
-            val cc = try { n.childCount } catch (_: Throwable) { 0 }
-            for (i in 0 until cc) {
-                val ch = try { n.getChild(i) } catch (_: Throwable) { null }
-                if (ch != null) collectNodes(ch, out, depth + 1)
-            }
-        }
-
-        val allNodes = ArrayList<android.view.accessibility.AccessibilityNodeInfo>()
-        for (root in rootsToScan) {
-            val found = try {
+        fun findInRoot(root: android.view.accessibility.AccessibilityNodeInfo?): Pair<android.view.accessibility.AccessibilityNodeInfo, android.graphics.Rect>? {
+            if (root == null) return null
+            val candidates = ArrayList<android.view.accessibility.AccessibilityNodeInfo>()
+            val direct = try {
                 root.findAccessibilityNodeInfosByText("Activate Plan")
             } catch (_: Throwable) {
                 emptyList()
             }
-            if (found.isNotEmpty()) {
-                for (m in found) if (m != null) allNodes.add(m)
+            if (direct.isNotEmpty()) {
+                for (m in direct) if (m != null) candidates.add(m)
             } else {
-                collectNodes(root, allNodes)
+                fun walk(n: android.view.accessibility.AccessibilityNodeInfo?, depth: Int) {
+                    if (n == null || depth > 24) return
+                    candidates.add(n)
+                    val cc = try { n.childCount } catch (_: Throwable) { 0 }
+                    for (i in 0 until cc) {
+                        val ch = try { n.getChild(i) } catch (_: Throwable) { null }
+                        if (ch != null) walk(ch, depth + 1)
+                    }
+                }
+                walk(root, 0)
             }
+
+            for (node in candidates) {
+                val visible = try { node.isVisibleToUser } catch (_: Throwable) { true }
+                if (!visible) continue
+                val txt = node.text?.toString()?.trim() ?: ""
+                val desc = node.contentDescription?.toString()?.trim() ?: ""
+                val matchesText = (txt.isNotEmpty() && actRegex.containsMatchIn(txt)) ||
+                    (desc.isNotEmpty() && actRegex.containsMatchIn(desc))
+                if (!matchesText) continue
+
+                var buttonNode: android.view.accessibility.AccessibilityNodeInfo? = node
+                var hops = 0
+                while (buttonNode != null && hops < 10) {
+                    val isClick = try { buttonNode.isClickable } catch (_: Throwable) { false }
+                    if (isClick) break
+                    buttonNode = buttonNode.parent
+                    hops++
+                }
+                val candidate = buttonNode ?: node
+                val candVisible = try { candidate.isVisibleToUser } catch (_: Throwable) { true }
+                if (!candVisible) continue
+
+                val rect = android.graphics.Rect()
+                val gotBounds = try {
+                    candidate.getBoundsInScreen(rect)
+                    true
+                } catch (_: Throwable) {
+                    false
+                }
+                if (!gotBounds || rect.width() < 24 || rect.height() < 20) continue
+                if (rect.top < 0 || rect.bottom > (screenH + tolY).toInt()) continue
+                return Pair(candidate, rect)
+            }
+            return null
         }
 
-        for (node in allNodes) {
-            val visible = try { node.isVisibleToUser } catch (_: Throwable) { true }
-            if (!visible) continue
-            val txt = node.text?.toString()?.trim() ?: ""
-            val desc = node.contentDescription?.toString()?.trim() ?: ""
-            val matchesText = (txt.isNotEmpty() && actRegex.containsMatchIn(txt)) ||
-                (desc.isNotEmpty() && actRegex.containsMatchIn(desc))
-            if (!matchesText) continue
-
-            var buttonNode: android.view.accessibility.AccessibilityNodeInfo? = node
-            var hops = 0
-            while (buttonNode != null && hops < 10) {
-                val isClick = try { buttonNode.isClickable } catch (_: Throwable) { false }
-                if (isClick) break
-                buttonNode = buttonNode.parent
-                hops++
+        val primaryRoot = rootNode ?: try { rootInActiveWindow } catch (_: Throwable) { null }
+        var match = findInRoot(primaryRoot)
+        if (match == null) {
+            val activeWinRoot = try { rootInActiveWindow } catch (_: Throwable) { null }
+            if (activeWinRoot != null && activeWinRoot !== primaryRoot) {
+                match = findInRoot(activeWinRoot)
             }
-            val candidate = buttonNode ?: node
-            val candVisible = try { candidate.isVisibleToUser } catch (_: Throwable) { true }
-            if (!candVisible) continue
-
-            val rect = android.graphics.Rect()
-            val gotBounds = try {
-                candidate.getBoundsInScreen(rect)
-                true
-            } catch (_: Throwable) {
-                false
-            }
-            if (!gotBounds || rect.width() < 24 || rect.height() < 20) continue
-            if (rect.top < 0 || rect.bottom > (screenH + tolY).toInt()) continue
-
-            chosenTarget = candidate
-            chosenRect.set(rect)
-            break
         }
-            if (chosenTarget != null) break
+        if (match == null) {
+            try {
+                val winList = windows
+                if (winList != null) {
+                    for (w in winList) {
+                        val wr = try { w?.root } catch (_: Throwable) { null }
+                        if (wr != null && wr !== primaryRoot) {
+                            match = findInRoot(wr)
+                            if (match != null) break
+                        }
+                    }
+                }
+            } catch (_: Throwable) {}
         }
 
-        val target = chosenTarget ?: return false
+        val (target, chosenRect) = match ?: return false
 
         var thumbGestureOk = false
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.N) {
@@ -543,7 +534,7 @@ class BookingAccessibilityService : AccessibilityService() {
 
             val endJitterX = rng.nextDouble(-2.5, 2.5).toFloat()
             val endJitterY = rng.nextDouble(-2.0, 2.0).toFloat()
-            val pressDurationMs = rng.nextLong(75L, 125L)
+            val pressDurationMs = rng.nextLong(25L, 45L)
 
             val path = android.graphics.Path().apply {
                 moveTo(tapX, tapY)
@@ -552,7 +543,7 @@ class BookingAccessibilityService : AccessibilityService() {
                     (tapY + endJitterY).coerceIn(chosenRect.top + 2f, chosenRect.bottom - 2f)
                 )
             }
-            val stroke = android.accessibilityservice.GestureDescription.StrokeDescription(path, 10L, pressDurationMs)
+            val stroke = android.accessibilityservice.GestureDescription.StrokeDescription(path, 0L, pressDurationMs)
             val gesture = android.accessibilityservice.GestureDescription.Builder().addStroke(stroke).build()
             thumbGestureOk = try {
                 dispatchGesture(gesture, null, null)
@@ -571,12 +562,18 @@ class BookingAccessibilityService : AccessibilityService() {
             }
         }
 
-        if (!clickOk) return false
+        return clickOk
+    }
 
+    private fun waitAfterActivatePlan50Ms() {
+        val minDelayNs = 50_000_000L
+        val clickDoneNs = System.nanoTime()
         try {
-            Thread.sleep(20L)
-        } catch (_: Throwable) {}
-        return true
+            Thread.sleep(50L)
+        } catch (_: InterruptedException) { }
+        while ((System.nanoTime() - clickDoneNs) < minDelayNs) {
+            Thread.yield()
+        }
     }
 
     private fun enforceActivatePlanAfterRules(
@@ -601,14 +598,7 @@ class BookingAccessibilityService : AccessibilityService() {
             }
             return false
         }
-        val minDelayNs = 20_000_000L
-        val clickDoneNs = System.nanoTime()
-        try {
-            Thread.sleep(20L)
-        } catch (_: InterruptedException) { }
-        while ((System.nanoTime() - clickDoneNs) < minDelayNs) {
-            Thread.yield()
-        }
+        waitAfterActivatePlan50Ms()
         return true
     }
 
@@ -628,16 +618,8 @@ class BookingAccessibilityService : AccessibilityService() {
             saveLog(booking, false, "Declined: Activate plan not found (${ms}ms)")
             return
         }
-        val minDelayNs = 20_000_000L
-        val clickDoneNs = System.nanoTime()
-        try {
-            Thread.sleep(20L)
-        } catch (_: InterruptedException) { }
-        while ((System.nanoTime() - clickDoneNs) < minDelayNs) {
-            Thread.yield()
-        }
+        waitAfterActivatePlan50Ms()
         val msStr = String.format(Locale.US, "%.2fms", (System.nanoTime() - startNs) / 1_000_000.0)
         saveLog(booking, false, "Monitored match: Activate plan clicked ($msStr)")
     }
-
 }
