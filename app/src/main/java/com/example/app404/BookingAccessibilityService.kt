@@ -159,10 +159,10 @@ class BookingAccessibilityService : AccessibilityService() {
                 tts?.speak("Ride accepted $fareText", TextToSpeech.QUEUE_FLUSH, null, "ride_ok")
             }
             if (prefs.goToAutoOff() && prefs.goToEnabled()) prefs.setGoToEnabled(false)
-            val okLabel = if (activateFlowActive) "Click (${ms}ms)" else "Accepted (${ms}ms)"
+            val okLabel = "Click (${ms}ms)"
             saveLog(booking, true, okLabel)
         } else {
-            val failLabel = if (activateFlowActive) "Miss (${ms}ms)" else "Accept button not clickable (${ms}ms)"
+            val failLabel = "Miss (${ms}ms)"
             saveLog(booking, false, failLabel)
         }
     }
@@ -204,7 +204,14 @@ class BookingAccessibilityService : AccessibilityService() {
                 }
                 container = container.parent
             }
-            if (!rect.isEmpty) return tapRandomHumanPoint(rect)
+            if (!rect.isEmpty) {
+                val tapped = tapRandomHumanPoint(rect)
+                if (tapped) return true
+                val clickTarget = if (node.isClickable) node else container
+                if (clickTarget != null && clickTarget.isClickable) {
+                    if (clickTarget.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK)) return true
+                }
+            }
         }
         for (i in 0 until node.childCount) {
             if (findAndClickRecursive(node.getChild(i), pattern)) return true

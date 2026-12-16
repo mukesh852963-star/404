@@ -1,7 +1,7 @@
 {
-  "latestVersionCode": 21,
-  "latestVersionName": "1.21",
-  "releaseTimestampMs": 1797438468541,
+  "latestVersionCode": 22,
+  "latestVersionName": "1.22",
+  "releaseTimestampMs": 1797440134714,
   "apkUrl": "https://github.com/mukesh852963-star/404/releases/latest/download/app-debug.apk",
-  "releaseNotes": "Version 1.21: 50ms delay after Activate Plan with Click/Miss log in active mode."
+  "releaseNotes": "Version 1.22: Accept Click/Miss log with fallback click and active mode updates."
 }
