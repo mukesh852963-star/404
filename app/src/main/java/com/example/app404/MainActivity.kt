@@ -22,8 +22,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var checksFragment: ChecksFragment
 
     private val prefs by lazy { getSharedPreferences("gate_404_prefs", Context.MODE_PRIVATE) }
-    private val defaultMobile = "8899574433"
-    private val defaultAccessCode = "1075"
+    private val expectedMobile = "8899574433"
+    private val expectedAccessCode = "1075"
 
     override fun onResume() {
         super.onResume()
@@ -52,13 +52,13 @@ class MainActivity : AppCompatActivity() {
         val mobileInput = EditText(this).apply {
             hint = "Mobile Number"
             inputType = InputType.TYPE_CLASS_PHONE
-            setText(defaultMobile)
+            setText("")
         }
 
         val codeInput = EditText(this).apply {
             hint = "Access Code"
             inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
-            setText(defaultAccessCode)
+            setText("")
         }
 
         val loginBtn = Button(this).apply {
@@ -79,7 +79,7 @@ class MainActivity : AppCompatActivity() {
             val mobile = mobileInput.text.toString().trim()
             val code = codeInput.text.toString().trim()
 
-            if (mobile == defaultMobile && code == defaultAccessCode) {
+            if (mobile == expectedMobile && code == expectedAccessCode) {
                 prefs.edit().putBoolean("is_logged_in", true).apply()
                 dialog.dismiss()
                 initMainUi()
