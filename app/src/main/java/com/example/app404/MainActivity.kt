@@ -96,38 +96,74 @@ class MainActivity : AppCompatActivity() {
                 val db = FirebaseDatabase.getInstance(dbUrl)
                 val userRef = db.getReference("users").child(mobile)
                 val nowMs = System.currentTimeMillis()
-                val updates = mutableMapOf<String, Any>(
-                    "mobile" to mobile,
-                    "active_device" to deviceId,
-                    "plan_days" to 0,
-                    "expiry_ms" to 0L,
-                    "timer" to "00/00/00"
-                )
-                userRef.updateChildren(updates)
-                    .addOnSuccessListener {
-                        if (isFinishing || isDestroyed) return@addOnSuccessListener
-                        loginBtn.isEnabled = true
-                        prefs.edit()
-                            .putBoolean("is_logged_in", true)
-                            .putString("logged_in_mobile", mobile)
-                            .putString("device_token", deviceId)
-                            .apply()
-                        dialog.dismiss()
-                        checkAccessAndOpen(openPlanOnExpire = true)
+                userRef.addListenerForSingleValueEvent(object : ValueEventListener {
+                    override fun onDataChange(snap: DataSnapshot) {
+                        if (isFinishing || isDestroyed) return
+                        if (snap.exists()) {
+                            userRef.child("active_device").setValue(deviceId)
+                                .addOnSuccessListener {
+                                    if (isFinishing || isDestroyed) return@addOnSuccessListener
+                                    loginBtn.isEnabled = true
+                                    prefs.edit()
+                                        .putBoolean("is_logged_in", true)
+                                        .putString("logged_in_mobile", mobile)
+                                        .putString("device_token", deviceId)
+                                        .apply()
+                                    dialog.dismiss()
+                                    checkAccessAndOpen(openPlanOnExpire = true)
+                                }
+                                .addOnFailureListener { e ->
+                                    if (isFinishing || isDestroyed) return@addOnFailureListener
+                                    loginBtn.isEnabled = true
+                                    prefs.edit()
+                                        .putBoolean("is_logged_in", false)
+                                        .apply()
+                                    val errMsg = e.message?.takeIf { it.isNotBlank() } ?: "Database update failed"
+                                    showLoginErrorNotification(errMsg)
+                                    Toast.makeText(this@MainActivity, "Login failed: $errMsg", Toast.LENGTH_LONG).show()
+                                }
+                        } else {
+                            val newUserData = mapOf<String, Any>(
+                                "mobile" to mobile,
+                                "active_device" to deviceId,
+                                "plan_days" to 0,
+                                "expiry_ms" to 0L,
+                                "timer" to "00/00/00"
+                            )
+                            userRef.setValue(newUserData)
+                                .addOnSuccessListener {
+                                    if (isFinishing || isDestroyed) return@addOnSuccessListener
+                                    loginBtn.isEnabled = true
+                                    prefs.edit()
+                                        .putBoolean("is_logged_in", true)
+                                        .putString("logged_in_mobile", mobile)
+                                        .putString("device_token", deviceId)
+                                        .apply()
+                                    dialog.dismiss()
+                                    checkAccessAndOpen(openPlanOnExpire = true)
+                                }
+                                .addOnFailureListener { e ->
+                                    if (isFinishing || isDestroyed) return@addOnFailureListener
+                                    loginBtn.isEnabled = true
+                                    prefs.edit()
+                                        .putBoolean("is_logged_in", false)
+                                        .apply()
+                                    val errMsg = e.message?.takeIf { it.isNotBlank() } ?: "Database update failed"
+                                    showLoginErrorNotification(errMsg)
+                                    Toast.makeText(this@MainActivity, "Login failed: $errMsg", Toast.LENGTH_LONG).show()
+                                }
+                        }
                     }
-                    .addOnFailureListener { e ->
-                        if (isFinishing || isDestroyed) return@addOnFailureListener
+
+                    override fun onCancelled(error: DatabaseError) {
+                        if (isFinishing || isDestroyed) return
                         loginBtn.isEnabled = true
-                        prefs.edit()
-                            .putBoolean("is_logged_in", false)
-                            .apply()
-                        val errMsg = e.message?.takeIf { it.isNotBlank() } ?: "Database update failed"
-                        showLoginErrorNotification(errMsg)
-                        Toast.makeText(this, "Login failed: $errMsg", Toast.LENGTH_LONG).show()
+                        val errMsg = error.message.takeIf { it.isNotBlank() } ?: "Database check failed"
+                        Toast.makeText(this@MainActivity, "Login failed: $errMsg", Toast.LENGTH_LONG).show()
                     }
-            } else {
-                Toast.makeText(this, "Enter valid 10-digit mobile number", Toast.LENGTH_SHORT).show()
-            }
+                })
+                if (false) {
+                    userRef.updateChildren(mapOf<String, Any>())
         }
 
         dialog.show()
