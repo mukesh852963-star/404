@@ -69,8 +69,10 @@ class MainActivity : AppCompatActivity() {
         }
 
         val mobileInput = EditText(this).apply {
-            hint = "Mobile Number"
-            inputType = InputType.TYPE_CLASS_PHONE
+            hint = "Mobile Number (10 digits)"
+            inputType = InputType.TYPE_CLASS_NUMBER
+            keyListener = android.text.method.DigitsKeyListener.getInstance("0123456789")
+            filters = arrayOf(android.text.InputFilter.LengthFilter(10))
             setText("")
         }
 
@@ -90,7 +92,11 @@ class MainActivity : AppCompatActivity() {
         loginBtn.setOnClickListener {
             val mobile = mobileInput.text.toString().trim()
 
-            if (mobile.length == 10 && mobile.all { it.isDigit() }) {
+            if (mobile.length != 10 || !mobile.all { it.isDigit() }) {
+                Toast.makeText(this@MainActivity, "Enter exact 10-digit mobile number", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+            if (true) {
                 loginBtn.isEnabled = false
                 val deviceId = getDeviceToken()
                 val db = FirebaseDatabase.getInstance(dbUrl)
@@ -449,23 +455,38 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun pushTimerToFirebase(mobile: String, expiryMs: Long) {
-        if (mobile.length != 10 || !mobile.all { it.isDigit() }) return
+        val cleanMobile = mobile.trim()
+        if (cleanMobile.length != 10 || !cleanMobile.all { it.isDigit() }) return
         val now = System.currentTimeMillis()
         val label = if (expiryMs <= 0L || now >= expiryMs) "00/00/00" else formatSlashTimer(expiryMs - now)
         try {
             val ref = FirebaseDatabase.getInstance(dbUrl)
                 .getReference("users")
-                .child(mobile)
-            val updates = mutableMapOf<String, Any>(
-                "mobile" to mobile,
-                "timer" to label
-            )
-            ref.updateChildren(updates)
-            ref.child("is_blocked").addListenerForSingleValueEvent(object : ValueEventListener {
+                .child(cleanMobile)
+            ref.addListenerForSingleValueEvent(object : ValueEventListener {
                 override fun onDataChange(s: DataSnapshot) {
-                    if (!s.exists()) {
-                        ref.child("is_blocked").setValue(false)
+                    if (!s.exists()) return
+                    val blocked = s.child("is_blocked").getValue(Boolean::class.java)
+                        ?: ((s.child("is_blocked").value as? String)?.trim()?.equals("true", ignoreCase = true) == true)
+                    if (blocked) return
+                    val updates = mutableMapOf<String, Any>(
+                        "mobile" to cleanMobile,
+                        "timer" to label
+                    )
+                    if (!s.hasChild("is_blocked")) {
+                        updates["is_blocked"] = false
                     }
+                    if (!s.hasChild("plan_days")) {
+                        updates["plan_days"] = 0
+                    }
+                    if (!s.hasChild("expiry_ms")) {
+                        updates["expiry_ms"] = expiryMs
+                    }
+                    val savedDev = prefs.getString("device_token", "").orEmpty().trim()
+                    if (!s.hasChild("active_device") && savedDev.isNotEmpty()) {
+                        updates["active_device"] = savedDev
+                    }
+                    ref.updateChildren(updates)
                 }
                 override fun onCancelled(error: DatabaseError) {}
             })
