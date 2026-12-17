@@ -367,6 +367,55 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private val expiryUiHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private var lastExpiryMillis: Long? = null
+    private val expiryTicker = object : Runnable {
+        override fun run() {
+            updateTopRightExpiryBadge(lastExpiryMillis)
+            expiryUiHandler.postDelayed(this, 60_000L)
+        }
+    }
+
+    private fun updateTopRightExpiryBadge(expiryMillis: Long?) {
+        val tv = binding.root.findViewById<TextView>(R.id.tv_top_right_expiry) ?: return
+        val now = System.currentTimeMillis()
+        if (expiryMillis == null || expiryMillis <= now) {
+            tv.text = "0.00"
+            return
+        }
+        val remMs = expiryMillis - now
+        val totalMins = (remMs / 60_000L).coerceAtLeast(1L)
+        val days = totalMins / (24L * 60L)
+        val hours = (totalMins % (24L * 60L)) / 60L
+        val mins = totalMins % 60L
+        tv.text = if (days > 0L) "${days}d ${hours}h" else "${hours}h ${mins}m"
+    }
+
+    private fun parseLongFlexible(v: Any?): Long? {
+        return when (v) {
+            is Long -> v
+            is Int -> v.toLong()
+            is Double -> v.toLong()
+            is Float -> v.toLong()
+            is String -> v.trim().toLongOrNull()
+            else -> null
+        }
+    }
+
+    private fun parseDaysFlexible(v: Any?): Double? {
+        return when (v) {
+            is Int -> v.toDouble()
+            is Long -> v.toDouble()
+            is Double -> v
+            is Float -> v.toDouble()
+            is String -> {
+                val s = v.trim()
+                if (s.isEmpty()) null else s.toDoubleOrNull()
+            }
+            else -> null
+        }
+    }
+
     private fun readExpiryMillis(snapshot: DataSnapshot): Long? {
         val now = System.currentTimeMillis()
         val rawExpiry = snapshot.child("expiry").value ?: snapshot.child("expiry_at").value
