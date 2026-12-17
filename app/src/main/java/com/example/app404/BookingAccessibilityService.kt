@@ -588,6 +588,13 @@ class BookingAccessibilityService : AccessibilityService() {
         }
     }
 
+    private fun shouldBypassActivatePlanForRate20(booking: ParsedBooking?): Boolean {
+        val fare = booking?.fare ?: return false
+        val km = booking.tripKm
+        if (fare <= 0.0 || km <= 0.0) return false
+        return (fare / km) >= 20.0
+    }
+
     private fun enforceActivatePlanAfterRules(
         booking: ParsedBooking?,
         rootNode: android.view.accessibility.AccessibilityNodeInfo?,
@@ -595,6 +602,9 @@ class BookingAccessibilityService : AccessibilityService() {
         isMonitorMode: Boolean
     ): Boolean {
         if (!isEighteenPerKmToggleEnabled()) {
+            return true
+        }
+        if (shouldBypassActivatePlanForRate20(booking)) {
             return true
         }
         val clicked = findAndClickActivatePlanEveryRide(rootNode)
@@ -620,6 +630,11 @@ class BookingAccessibilityService : AccessibilityService() {
         startNs: Long
     ) {
         if (!isEighteenPerKmToggleEnabled()) {
+            val msStr = String.format(Locale.US, "%.2fms", (System.nanoTime() - startNs) / 1_000_000.0)
+            saveLog(booking, false, "Monitored match ($msStr)")
+            return
+        }
+        if (shouldBypassActivatePlanForRate20(booking)) {
             val msStr = String.format(Locale.US, "%.2fms", (System.nanoTime() - startNs) / 1_000_000.0)
             saveLog(booking, false, "Monitored match ($msStr)")
             return

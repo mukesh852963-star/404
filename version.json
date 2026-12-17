@@ -1,7 +1,7 @@
 {
-  "latestVersionCode": 24,
-  "latestVersionName": "1.24",
+  "latestVersionCode": 25,
+  "latestVersionName": "1.25",
   "releaseTimestampMs": 1797440134714,
   "apkUrl": "https://github.com/mukesh852963-star/404/releases/latest/download/app-debug.apk",
-  "releaseNotes": "Version 1.24: Fix 0km pickup vs trip distance miscalculation."
+  "releaseNotes": "Version 1.25: Bypass Activate Plan at >= Rs 20/km."
 }
