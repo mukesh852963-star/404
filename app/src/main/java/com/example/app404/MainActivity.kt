@@ -44,7 +44,7 @@ class MainActivity : AppCompatActivity() {
         }
         if (prefs.getBoolean("is_logged_in", false)) {
             mainUiInitialized = false
-            binding.root.visibility = View.INVISIBLE
+            binding.root.visibility = View.VISIBLE
             checkAccessAndOpen(openPlanOnExpire = true)
         }
     }
@@ -54,8 +54,8 @@ class MainActivity : AppCompatActivity() {
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
+        binding.root.visibility = View.VISIBLE
         if (!prefs.getBoolean("is_logged_in", false)) {
-            binding.root.visibility = View.INVISIBLE
             showLoginPopup()
         } else {
             checkAccessAndOpen(openPlanOnExpire = true)
@@ -317,7 +317,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun forceReLogin(message: String) {
         mainUiInitialized = false
-        binding.root.visibility = View.INVISIBLE
+        binding.root.visibility = View.VISIBLE
         prefs.edit()
             .putBoolean("is_logged_in", false)
             .remove("logged_in_mobile")
@@ -383,7 +383,7 @@ class MainActivity : AppCompatActivity() {
                     if (isPickingScreenshot || activePaymentDialog?.isShowing == true || UpdateManager.hasPendingUpdate(this@MainActivity)) {
                         return
                     }
-                    binding.root.visibility = View.INVISIBLE
+                    binding.root.visibility = View.VISIBLE
                     if (openPlanOnExpire) {
                         showPlansPopup(mobile)
                     } else {
@@ -420,7 +420,7 @@ class MainActivity : AppCompatActivity() {
                     turnOffAppToggleOnExpiry()
                     if (m.length == 10 && m.all { it.isDigit() } && !isFinishing && !isDestroyed) {
                         if (!isPickingScreenshot && activePaymentDialog?.isShowing != true && !UpdateManager.hasPendingUpdate(this@MainActivity)) {
-                            binding.root.visibility = View.INVISIBLE
+                            binding.root.visibility = View.VISIBLE
                             showPlansPopup(m)
                         }
                     }
