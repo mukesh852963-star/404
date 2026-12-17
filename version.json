@@ -1,7 +1,7 @@
 {
-  "latestVersionCode": 25,
-  "latestVersionName": "1.25",
-  "releaseTimestampMs": 1797440134714,
+  "latestVersionCode": 27,
+  "latestVersionName": "1.27",
+  "releaseTimestampMs": 1797504192512,
   "apkUrl": "https://github.com/mukesh852963-star/404/releases/latest/download/app-debug.apk",
-  "releaseNotes": "Version 1.25: Bypass Activate Plan at >= Rs 20/km."
+  "releaseNotes": "Version 1.27: Mobile login, Firebase Realtime Database, plans, Purchase 404 payment/help, and access checks."
 }

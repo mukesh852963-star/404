@@ -169,6 +169,23 @@ class StatusFragment : Fragment() {
             val prefs = RulesPrefs.create(context)
             val currentlyOn = prefs.engineEnabled() && isAccessibilityEnabled(context)
             if (!currentlyOn) {
+                val mainAct = activity as? MainActivity
+                if (mainAct != null) {
+                    mainAct.checkAccessAndOpen(openPlanOnExpire = false) {
+                        if (!isAccessibilityEnabled(context)) {
+                            Toast.makeText(context, "Pehle 'Read the booking card' permission Grant karein", Toast.LENGTH_LONG).show()
+                            binding.btnReadGrant.performClick()
+                            return@checkAccessAndOpen
+                        }
+                        prefs.saveEngineEnabled(true)
+                        if (Settings.canDrawOverlays(context)) {
+                            try {
+                                ContextCompat.startForegroundService(context, Intent(context, OverlayService::class.java))
+                            } catch (_: Exception) { }
+                        }
+                    }
+                    return@setOnClickListener
+                }
                 if (!isAccessibilityEnabled(context)) {
                     Toast.makeText(context, "Pehle 'Read the booking card' permission Grant karein", Toast.LENGTH_LONG).show()
                     binding.btnReadGrant.performClick()

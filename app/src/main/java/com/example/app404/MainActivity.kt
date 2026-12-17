@@ -12,6 +12,16 @@ import android.widget.LinearLayout
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import com.example.app404.databinding.ActivityMainBinding
+import com.google.firebase.database.FirebaseDatabase
+import com.google.firebase.database.ValueEventListener
+import com.google.firebase.database.DatabaseError
+import com.google.firebase.database.DataSnapshot
+import androidx.activity.result.contract.ActivityResultContracts
+import android.widget.TextView
+import android.widget.ScrollView
+import android.widget.ImageView
+import android.provider.Settings
+import android.net.Uri
 
 class MainActivity : AppCompatActivity() {
 
@@ -22,8 +32,6 @@ class MainActivity : AppCompatActivity() {
     private lateinit var checksFragment: ChecksFragment
 
     private val prefs by lazy { getSharedPreferences("gate_404_prefs", Context.MODE_PRIVATE) }
-    private val expectedMobile = "8899574433"
-    private val expectedAccessCode = "1075"
 
     override fun onResume() {
         super.onResume()
@@ -39,7 +47,7 @@ class MainActivity : AppCompatActivity() {
             binding.root.visibility = View.INVISIBLE
             showLoginPopup()
         } else {
-            initMainUi()
+            checkAccessAndOpen(openPlanOnExpire = true)
         }
     }
 
@@ -55,18 +63,11 @@ class MainActivity : AppCompatActivity() {
             setText("")
         }
 
-        val codeInput = EditText(this).apply {
-            hint = "Access Code"
-            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
-            setText("")
-        }
-
         val loginBtn = Button(this).apply {
             text = "Login"
         }
 
         box.addView(mobileInput)
-        box.addView(codeInput)
         box.addView(loginBtn)
 
         val dialog = AlertDialog.Builder(this)
@@ -77,14 +78,22 @@ class MainActivity : AppCompatActivity() {
 
         loginBtn.setOnClickListener {
             val mobile = mobileInput.text.toString().trim()
-            val code = codeInput.text.toString().trim()
 
-            if (mobile == expectedMobile && code == expectedAccessCode) {
-                prefs.edit().putBoolean("is_logged_in", true).apply()
+            if (mobile.length == 10 && mobile.all { it.isDigit() }) {
+                prefs.edit()
+                    .putBoolean("is_logged_in", true)
+                    .putString("logged_in_mobile", mobile)
+                    .apply()
+                val deviceId = getDeviceToken()
+                prefs.edit().putString("device_token", deviceId).apply()
+                val db = FirebaseDatabase.getInstance("https://app404-e7c26-default-rtdb.asia-southeast1.firebasedatabase.app/")
+                val userRef = db.getReference("users").child(mobile)
+                userRef.child("mobile").setValue(mobile)
+                userRef.child("active_device").setValue(deviceId)
                 dialog.dismiss()
-                initMainUi()
+                checkAccessAndOpen(openPlanOnExpire = true)
             } else {
-                Toast.makeText(this, "Invalid", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, "Enter valid 10-digit mobile number", Toast.LENGTH_SHORT).show()
             }
         }
 
@@ -149,6 +158,366 @@ class MainActivity : AppCompatActivity() {
         }
 
         bottomNav.selectedItemId = R.id.nav_status
+    }
+
+    private val dbUrl = "https://app404-e7c26-default-rtdb.asia-southeast1.firebasedatabase.app/"
+    private val merchantId = "VxpiAt33507810725024"
+    private val merchantDisplayName = "Purchase 404"
+    private var selectedScreenshotUri: Uri? = null
+    private var onScreenshotPickedCallback: ((Uri?) -> Unit)? = null
+
+    private val screenshotPicker = registerForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
+        selectedScreenshotUri = uri
+        onScreenshotPickedCallback?.invoke(uri)
+    }
+
+    private fun getDeviceToken(): String {
+        val existing = prefs.getString("device_token", null)
+        if (!existing.isNullOrBlank()) return existing
+        val androidId = try {
+            Settings.Secure.getString(contentResolver, Settings.Secure.ANDROID_ID) ?: ""
+        } catch (_: Exception) {
+            ""
+        }
+        val token = if (androidId.isNotBlank()) androidId else java.util.UUID.randomUUID().toString()
+        prefs.edit().putString("device_token", token).apply()
+        return token
+    }
+
+    fun checkAccessAndOpen(openPlanOnExpire: Boolean, onAllowed: (() -> Unit)? = null) {
+        val mobile = prefs.getString("logged_in_mobile", "").orEmpty().trim()
+        if (mobile.length != 10 || !mobile.all { it.isDigit() }) {
+            binding.root.visibility = View.INVISIBLE
+            showLoginPopup()
+            return
+        }
+        val deviceId = getDeviceToken()
+        val userRef = FirebaseDatabase.getInstance(dbUrl).getReference("users").child(mobile)
+        userRef.addListenerForSingleValueEvent(object : ValueEventListener {
+            override fun onDataChange(snapshot: DataSnapshot) {
+                if (isFinishing || isDestroyed) return
+                val remoteDevice = snapshot.child("active_device").getValue(String::class.java)
+                if (!remoteDevice.isNullOrBlank() && remoteDevice != deviceId) {
+                    binding.root.visibility = View.INVISIBLE
+                    Toast.makeText(
+                        this@MainActivity,
+                        "This mobile number is active on another device",
+                        Toast.LENGTH_LONG
+                    ).show()
+                    showLoginPopup()
+                    return
+                }
+                userRef.child("active_device").setValue(deviceId)
+                userRef.child("mobile").setValue(mobile)
+
+                val expiryMillis = readExpiryMillis(snapshot)
+                val now = System.currentTimeMillis()
+                if (expiryMillis != null && expiryMillis > now) {
+                    if (onAllowed != null) {
+                        onAllowed.invoke()
+                    } else {
+                        initMainUi()
+                    }
+                } else {
+                    binding.root.visibility = View.INVISIBLE
+                    if (openPlanOnExpire) {
+                        showPlansPopup(mobile)
+                    } else {
+                        Toast.makeText(
+                            this@MainActivity,
+                            "Plan expired. Select a plan to continue.",
+                            Toast.LENGTH_LONG
+                        ).show()
+                        showPlansPopup(mobile)
+                    }
+                }
+            }
+
+            override fun onCancelled(error: DatabaseError) {
+                if (isFinishing || isDestroyed) return
+                Toast.makeText(this@MainActivity, "Check failed: ${error.message}", Toast.LENGTH_SHORT).show()
+                if (onAllowed == null && binding.root.visibility != View.VISIBLE) {
+                    showPlansPopup(mobile)
+                }
+            }
+        })
+    }
+
+    private fun readExpiryMillis(snapshot: DataSnapshot): Long? {
+        val raw = snapshot.child("expiry_at").value ?: snapshot.child("expiry").value ?: return null
+        return when (raw) {
+            is Long -> if (raw < 10_000_000_000L) raw * 1000L else raw
+            is Int -> if (raw.toLong() < 10_000_000_000L) raw.toLong() * 1000L else raw.toLong()
+            is Double -> {
+                val l = raw.toLong()
+                if (l < 10_000_000_000L) l * 1000L else l
+            }
+            is String -> {
+                val s = raw.trim()
+                val num = s.toLongOrNull()
+                if (num != null) {
+                    if (num < 10_000_000_000L) num * 1000L else num
+                } else {
+                    for (fmt in arrayOf("yyyy-MM-dd HH:mm:ss", "yyyy-MM-dd", "dd-MM-yyyy")) {
+                        try {
+                            val sdf = java.text.SimpleDateFormat(fmt, java.util.Locale.getDefault())
+                            val d = sdf.parse(s)
+                            if (d != null) return d.time
+                        } catch (_: Exception) {
+                        }
+                    }
+                    null
+                }
+            }
+            else -> null
+        }
+    }
+
+    private fun showPlansPopup(mobile: String) {
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(40, 28, 40, 24)
+        }
+
+        val plans = listOf(
+            Triple("1 Day - ₹25", 25, 1),
+            Triple("7 Days - ₹119", 119, 7),
+            Triple("15 Days - ₹199 (Popular)", 199, 15),
+            Triple("30 Days - ₹299 (Best Seller)", 299, 30)
+        )
+
+        var planDialog: AlertDialog? = null
+
+        for ((label, amount, days) in plans) {
+            val btn = Button(this).apply {
+                text = label
+                setOnClickListener {
+                    planDialog?.dismiss()
+                    openPaymentAndSubmitPopup(mobile, label, amount, days)
+                }
+            }
+            box.addView(btn)
+        }
+
+        planDialog = AlertDialog.Builder(this)
+            .setTitle("Select Plan")
+            .setView(box)
+            .setCancelable(false)
+            .create()
+
+        planDialog.show()
+    }
+
+    private fun openPaymentAndSubmitPopup(mobile: String, planLabel: String, amount: Int, days: Int) {
+        val encodedName = Uri.encode(merchantDisplayName)
+        val encodedNote = Uri.encode("$planLabel ($days d)")
+        val payUri = Uri.parse(
+            "upi://pay?pa=$merchantId&pn=$encodedName&am=$amount&cu=INR&tn=$encodedNote"
+        )
+
+        val scroll = ScrollView(this)
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(40, 24, 40, 24)
+        }
+
+        val headerTv = TextView(this).apply {
+            text = "$merchantDisplayName | $planLabel"
+            setPadding(0, 0, 0, 16)
+        }
+
+        val payNowBtn = Button(this).apply {
+            text = "Pay ₹$amount ($merchantDisplayName)"
+            setOnClickListener {
+                try {
+                    val intent = Intent(Intent.ACTION_VIEW, payUri)
+                    startActivity(intent)
+                } catch (_: Exception) {
+                    Toast.makeText(this@MainActivity, "No UPI/Payment app found", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+
+        val mobileField = EditText(this).apply {
+            hint = "10-Digit Mobile Number"
+            inputType = InputType.TYPE_CLASS_PHONE
+            setText(mobile)
+        }
+
+        val utrField = EditText(this).apply {
+            hint = "UTR Number"
+            inputType = InputType.TYPE_CLASS_TEXT
+            setText("")
+        }
+
+        val previewImg = ImageView(this).apply {
+            adjustViewBounds = true
+            maxHeight = 320
+            visibility = View.GONE
+        }
+
+        val pickShotBtn = Button(this).apply {
+            text = "Select Screenshot"
+            setOnClickListener {
+                onScreenshotPickedCallback = { uri ->
+                    if (uri != null) {
+                        previewImg.setImageURI(uri)
+                        previewImg.visibility = View.VISIBLE
+                    }
+                }
+                screenshotPicker.launch("image/*")
+            }
+        }
+
+        val submitBtn = Button(this).apply {
+            text = "Submit"
+        }
+
+        val helpBtn = Button(this).apply {
+            text = "Help / Support"
+            setOnClickListener {
+                showHelpPopup(mobile, planLabel, amount)
+            }
+        }
+
+        box.addView(headerTv)
+        box.addView(helpBtn)
+        box.addView(payNowBtn)
+        box.addView(mobileField)
+        box.addView(utrField)
+        box.addView(pickShotBtn)
+        box.addView(previewImg)
+        box.addView(submitBtn)
+        scroll.addView(box)
+
+        val submitDialog = AlertDialog.Builder(this)
+            .setTitle(merchantDisplayName)
+            .setView(scroll)
+            .setCancelable(false)
+            .create()
+
+        submitBtn.setOnClickListener {
+            val subMobile = mobileField.text.toString().trim()
+            val utr = utrField.text.toString().trim()
+            val shotUri = selectedScreenshotUri
+
+            if (subMobile.length != 10 || !subMobile.all { it.isDigit() }) {
+                Toast.makeText(this, "Enter valid 10-digit mobile number", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+            if (utr.isEmpty()) {
+                Toast.makeText(this, "Enter UTR number", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+            if (shotUri == null) {
+                Toast.makeText(this, "Select payment screenshot", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+
+            val payload = mapOf(
+                "mobile" to subMobile,
+                "utr" to utr,
+                "plan" to planLabel,
+                "amount" to amount,
+                "days" to days,
+                "screenshot_uri" to shotUri.toString(),
+                "submitted_at" to System.currentTimeMillis()
+            )
+
+            val userRef = FirebaseDatabase.getInstance(dbUrl).getReference("users").child(subMobile)
+            userRef.child("mobile").setValue(subMobile)
+            userRef.child("payment_submission").setValue(payload)
+                .addOnSuccessListener {
+                    prefs.edit().putString("logged_in_mobile", subMobile).apply()
+                    Toast.makeText(this, "Submitted", Toast.LENGTH_SHORT).show()
+                    submitDialog.dismiss()
+                    checkAccessAndOpen(openPlanOnExpire = true)
+                }
+                .addOnFailureListener { e ->
+                    Toast.makeText(this, "Submit failed: ${e.message}", Toast.LENGTH_SHORT).show()
+                }
+        }
+
+        submitDialog.show()
+    }
+
+    private fun showHelpPopup(mobile: String, planLabel: String, amount: Int) {
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(40, 24, 40, 16)
+        }
+
+        val presets = listOf(
+            "Payment done, plan not activated",
+            "Need help with payment",
+            "Any help / Support request"
+        )
+
+        val customInput = EditText(this).apply {
+            hint = "Write your message (optional)"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+            setText("")
+        }
+
+        val sendBtn = Button(this).apply {
+            text = "Send Help Message"
+        }
+
+        var helpDialog: AlertDialog? = null
+
+        fun sendHelp(msg: String) {
+            val cleanMsg = msg.trim()
+            if (cleanMsg.isEmpty()) {
+                Toast.makeText(this, "Select or write a message", Toast.LENGTH_SHORT).show()
+                return
+            }
+            val helpMobile = prefs.getString("logged_in_mobile", mobile).orEmpty().trim()
+            if (helpMobile.length != 10 || !helpMobile.all { it.isDigit() }) {
+                Toast.makeText(this, "Valid 10-digit mobile not found", Toast.LENGTH_SHORT).show()
+                return
+            }
+            val helpPayload = mapOf(
+                "mobile" to helpMobile,
+                "message" to cleanMsg,
+                "plan" to planLabel,
+                "amount" to amount,
+                "status" to "new",
+                "created_at" to System.currentTimeMillis()
+            )
+            val userRef = FirebaseDatabase.getInstance(dbUrl).getReference("users").child(helpMobile)
+            userRef.child("mobile").setValue(helpMobile)
+            userRef.child("new_help").setValue(helpPayload)
+                .addOnSuccessListener {
+                    Toast.makeText(this, "Help request sent", Toast.LENGTH_SHORT).show()
+                    helpDialog?.dismiss()
+                }
+                .addOnFailureListener { e ->
+                    Toast.makeText(this, "Failed: ${e.message}", Toast.LENGTH_SHORT).show()
+                }
+        }
+
+        for (p in presets) {
+            val btn = Button(this).apply {
+                text = p
+                setOnClickListener { sendHelp(p) }
+            }
+            box.addView(btn)
+        }
+
+        box.addView(customInput)
+        box.addView(sendBtn)
+
+        sendBtn.setOnClickListener {
+            sendHelp(customInput.text.toString())
+        }
+
+        helpDialog = AlertDialog.Builder(this)
+            .setTitle("Help / Support")
+            .setView(box)
+            .setNegativeButton("Close", null)
+            .create()
+
+        helpDialog.show()
     }
 
     companion object {
