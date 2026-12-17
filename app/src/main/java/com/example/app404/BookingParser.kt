@@ -297,6 +297,7 @@ class BookingParser {
     private fun resolvePickupAndTripKm(lines: List<String>, rawDistances: List<Double>): Pair<Double, Double> {
         var labeledPickup: Double? = null
         var labeledTrip: Double? = null
+        var sawZeroDistLine = false
         val distRegex = Regex("""([0-9]+(?:\.[0-9]+)?)\s*(km|kms|m|mtr|meters?)\b""", RegexOption.IGNORE_CASE)
 
         for (raw in lines) {
@@ -307,6 +308,9 @@ class BookingParser {
                 val value = m.groupValues[1].toDoubleOrNull() ?: continue
                 val unit = m.groupValues[2].lowercase()
                 val km = if (unit == "m" || unit.startsWith("mtr") || unit.startsWith("meter")) value / 1000.0 else value
+                if (km == 0.0 && (lower.contains("pickup") || lower.contains("pick") || lower.contains("away") || lower.contains("from") || lower.matches(Regex("""^[0-9.]+\s*(km|kms|m|mtr|meters?)$""", RegexOption.IGNORE_CASE)))) {
+                    sawZeroDistLine = true
+                }
                 if (km !in 0.01..250.0) continue
                 val rounded = Math.round(km * 100.0) / 100.0
                 when {
@@ -321,9 +325,13 @@ class BookingParser {
         }
 
         if (labeledPickup != null || labeledTrip != null) {
-            val p = labeledPickup ?: rawDistances.firstOrNull { it != labeledTrip } ?: 0.0
+            val p = labeledPickup ?: if (sawZeroDistLine && labeledTrip != null) 0.0 else (rawDistances.firstOrNull { it != labeledTrip } ?: 0.0)
             val t = labeledTrip ?: rawDistances.firstOrNull { it != p } ?: 0.0
             return Pair(p, t)
+        }
+
+        if (sawZeroDistLine && rawDistances.size == 1) {
+            return Pair(0.0, rawDistances[0])
         }
 
         val first = rawDistances.getOrElse(0) { 0.0 }

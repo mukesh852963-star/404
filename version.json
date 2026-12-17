@@ -1,7 +1,7 @@
 {
-  "latestVersionCode": 23,
-  "latestVersionName": "1.23",
+  "latestVersionCode": 24,
+  "latestVersionName": "1.24",
   "releaseTimestampMs": 1797440134714,
   "apkUrl": "https://github.com/mukesh852963-star/404/releases/latest/download/app-debug.apk",
-  "releaseNotes": "Version 1.23: 200ms post-activate-plan delay before accept."
+  "releaseNotes": "Version 1.24: Fix 0km pickup vs trip distance miscalculation."
 }
