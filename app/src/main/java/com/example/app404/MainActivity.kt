@@ -37,6 +37,9 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         UpdateManager.checkAndEnforceOnActivity(this)
+        if (isPickingScreenshot || activePaymentDialog?.isShowing == true) {
+            return
+        }
         if (prefs.getBoolean("is_logged_in", false)) {
             mainUiInitialized = false
             binding.root.visibility = View.INVISIBLE
@@ -216,8 +219,11 @@ class MainActivity : AppCompatActivity() {
     private val merchantDisplayName = "Purchase 404"
     private var selectedScreenshotUri: Uri? = null
     private var onScreenshotPickedCallback: ((Uri?) -> Unit)? = null
+    private var isPickingScreenshot = false
+    private var activePaymentDialog: AlertDialog? = null
 
     private val screenshotPicker = registerForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
+        isPickingScreenshot = false
         selectedScreenshotUri = uri
         onScreenshotPickedCallback?.invoke(uri)
     }
@@ -283,6 +289,9 @@ class MainActivity : AppCompatActivity() {
                         initMainUi()
                     }
                 } else {
+                    if (isPickingScreenshot || activePaymentDialog?.isShowing == true) {
+                        return
+                    }
                     binding.root.visibility = View.INVISIBLE
                     if (openPlanOnExpire) {
                         showPlansPopup(mobile)
@@ -426,6 +435,7 @@ class MainActivity : AppCompatActivity() {
                         previewImg.visibility = View.VISIBLE
                     }
                 }
+                isPickingScreenshot = true
                 screenshotPicker.launch("image/*")
             }
         }
@@ -456,6 +466,12 @@ class MainActivity : AppCompatActivity() {
             .setView(scroll)
             .setCancelable(false)
             .create()
+        submitDialog.setOnDismissListener {
+            if (activePaymentDialog === submitDialog) {
+                activePaymentDialog = null
+            }
+        }
+        activePaymentDialog = submitDialog
 
         submitBtn.setOnClickListener {
             val subMobile = mobileField.text.toString().trim()
@@ -491,6 +507,7 @@ class MainActivity : AppCompatActivity() {
                 .addOnSuccessListener {
                     prefs.edit().putString("logged_in_mobile", subMobile).apply()
                     Toast.makeText(this, "Submitted", Toast.LENGTH_SHORT).show()
+                    activePaymentDialog = null
                     submitDialog.dismiss()
                     checkAccessAndOpen(openPlanOnExpire = true)
                 }

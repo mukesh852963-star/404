@@ -1,7 +1,7 @@
 {
-  "latestVersionCode": 31,
-  "latestVersionName": "1.31",
-  "releaseTimestampMs": 1797508799044,
+  "latestVersionCode": 32,
+  "latestVersionName": "1.32",
+  "releaseTimestampMs": 1797512194472,
   "apkUrl": "https://github.com/mukesh852963-star/404/releases/latest/download/app-debug.apk",
-  "releaseNotes": "Version 1.31: Strictly verify Firebase login match on open and resume before continuing."
+  "releaseNotes": "Version 1.32: Prevent Select Plan popup from overlapping active payment/screenshot submit screen."
 }
