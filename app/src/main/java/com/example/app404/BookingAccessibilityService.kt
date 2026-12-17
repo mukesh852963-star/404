@@ -21,7 +21,7 @@ class BookingAccessibilityService : AccessibilityService() {
 
     companion object {
         @Volatile
-        private var instance: BookingAccessibilityService? = null
+        var instance: BookingAccessibilityService? = null
 
         fun disconnectNow() {
             try {

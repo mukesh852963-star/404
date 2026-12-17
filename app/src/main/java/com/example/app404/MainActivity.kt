@@ -100,7 +100,31 @@ class MainActivity : AppCompatActivity() {
                     override fun onDataChange(snap: DataSnapshot) {
                         if (isFinishing || isDestroyed) return
                         if (snap.exists()) {
-                            userRef.child("active_device").setValue(deviceId)
+                            val blockedNow = snap.child("is_blocked").getValue(Boolean::class.java)
+                                ?: ((snap.child("is_blocked").value as? String)?.trim()?.equals("true", ignoreCase = true) == true)
+                            val refreshMap = mutableMapOf<String, Any>(
+                                "mobile" to mobile,
+                                "active_device" to deviceId
+                            )
+                            if (!snap.hasChild("is_blocked")) {
+                                refreshMap["is_blocked"] = false
+                            }
+                            if (!snap.hasChild("expiry_ms")) {
+                                refreshMap["expiry_ms"] = 0L
+                            }
+                            if (!snap.hasChild("timer")) {
+                                val expVal = parseLongFlexible(snap.child("expiry_ms").value) ?: 0L
+                                val curMs = System.currentTimeMillis()
+                                refreshMap["timer"] = if (expVal <= 0L || curMs >= expVal) "00/00/00" else formatSlashTimer(expVal - curMs)
+                            }
+                            if (blockedNow) {
+                                userRef.updateChildren(refreshMap)
+                                loginBtn.isEnabled = true
+                                prefs.edit().putBoolean("is_logged_in", false).apply()
+                                Toast.makeText(this@MainActivity, "This account is blocked", Toast.LENGTH_LONG).show()
+                                return
+                            }
+                            userRef.updateChildren(refreshMap)
                                 .addOnSuccessListener {
                                     if (isFinishing || isDestroyed) return@addOnSuccessListener
                                     loginBtn.isEnabled = true
@@ -126,6 +150,7 @@ class MainActivity : AppCompatActivity() {
                             val newUserData = mapOf<String, Any>(
                                 "mobile" to mobile,
                                 "active_device" to deviceId,
+                                "is_blocked" to false,
                                 "plan_days" to 0,
                                 "expiry_ms" to 0L,
                                 "timer" to "00/00/00"
@@ -323,6 +348,23 @@ class MainActivity : AppCompatActivity() {
                     return
                 }
 
+                val isBlocked = snapshot.child("is_blocked").getValue(Boolean::class.java)
+                    ?: ((snapshot.child("is_blocked").value as? String)?.trim()?.equals("true", ignoreCase = true) == true)
+                val autoHeal = mutableMapOf<String, Any>()
+                if (!snapshot.hasChild("mobile")) {
+                    autoHeal["mobile"] = mobile
+                }
+                if (!snapshot.hasChild("is_blocked")) {
+                    autoHeal["is_blocked"] = false
+                }
+                if (autoHeal.isNotEmpty()) {
+                    snapshot.ref.updateChildren(autoHeal)
+                }
+                if (isBlocked) {
+                    forceReLogin("This account is blocked")
+                    return
+                }
+
                 val expiryMillis = readExpiryMillis(snapshot)
                 val now = System.currentTimeMillis()
                 if (expiryMillis != null && expiryMillis > now) {
@@ -411,11 +453,22 @@ class MainActivity : AppCompatActivity() {
         val now = System.currentTimeMillis()
         val label = if (expiryMs <= 0L || now >= expiryMs) "00/00/00" else formatSlashTimer(expiryMs - now)
         try {
-            FirebaseDatabase.getInstance(dbUrl)
+            val ref = FirebaseDatabase.getInstance(dbUrl)
                 .getReference("users")
                 .child(mobile)
-                .child("timer")
-                .setValue(label)
+            val updates = mutableMapOf<String, Any>(
+                "mobile" to mobile,
+                "timer" to label
+            )
+            ref.updateChildren(updates)
+            ref.child("is_blocked").addListenerForSingleValueEvent(object : ValueEventListener {
+                override fun onDataChange(s: DataSnapshot) {
+                    if (!s.exists()) {
+                        ref.child("is_blocked").setValue(false)
+                    }
+                }
+                override fun onCancelled(error: DatabaseError) {}
+            })
         } catch (_: Exception) {
         }
     }
