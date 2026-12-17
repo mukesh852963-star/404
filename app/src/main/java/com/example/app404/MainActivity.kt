@@ -93,9 +93,14 @@ class MainActivity : AppCompatActivity() {
                 val deviceId = getDeviceToken()
                 val db = FirebaseDatabase.getInstance(dbUrl)
                 val userRef = db.getReference("users").child(mobile)
-                val updates = mapOf<String, Any>(
+                val nowMs = System.currentTimeMillis()
+                val updates = mutableMapOf<String, Any>(
                     "mobile" to mobile,
-                    "active_device" to deviceId
+                    "active_device" to deviceId,
+                    "expiry" to "0.00",
+                    "expiry_days" to 0,
+                    "expiry_start" to 0L,
+                    "updated_at" to nowMs
                 )
                 userRef.updateChildren(updates)
                     .addOnSuccessListener {
@@ -313,34 +318,109 @@ class MainActivity : AppCompatActivity() {
         })
     }
 
-    private fun readExpiryMillis(snapshot: DataSnapshot): Long? {
-        val raw = snapshot.child("expiry_at").value ?: snapshot.child("expiry").value ?: return null
-        return when (raw) {
-            is Long -> if (raw < 10_000_000_000L) raw * 1000L else raw
-            is Int -> if (raw.toLong() < 10_000_000_000L) raw.toLong() * 1000L else raw.toLong()
-            is Double -> {
-                val l = raw.toLong()
-                if (l < 10_000_000_000L) l * 1000L else l
-            }
+    private val expiryUiHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private var lastExpiryMillis: Long? = null
+    private val expiryTicker = object : Runnable {
+        override fun run() {
+            updateTopRightExpiryBadge(lastExpiryMillis)
+            expiryUiHandler.postDelayed(this, 60_000L)
+        }
+    }
+
+    private fun updateTopRightExpiryBadge(expiryMillis: Long?) {
+        val tv = binding.root.findViewById<TextView>(R.id.tv_top_right_expiry) ?: return
+        val now = System.currentTimeMillis()
+        if (expiryMillis == null || expiryMillis <= now) {
+            tv.text = "0.00"
+            return
+        }
+        val remMs = expiryMillis - now
+        val totalMins = (remMs / 60_000L).coerceAtLeast(1L)
+        val days = totalMins / (24L * 60L)
+        val hours = (totalMins % (24L * 60L)) / 60L
+        val mins = totalMins % 60L
+        tv.text = if (days > 0L) "${days}d ${hours}h" else "${hours}h ${mins}m"
+    }
+
+    private fun parseLongFlexible(v: Any?): Long? {
+        return when (v) {
+            is Long -> v
+            is Int -> v.toLong()
+            is Double -> v.toLong()
+            is Float -> v.toLong()
+            is String -> v.trim().toLongOrNull()
+            else -> null
+        }
+    }
+
+    private fun parseDaysFlexible(v: Any?): Double? {
+        return when (v) {
+            is Int -> v.toDouble()
+            is Long -> v.toDouble()
+            is Double -> v
+            is Float -> v.toDouble()
             is String -> {
-                val s = raw.trim()
-                val num = s.toLongOrNull()
-                if (num != null) {
-                    if (num < 10_000_000_000L) num * 1000L else num
-                } else {
-                    for (fmt in arrayOf("yyyy-MM-dd HH:mm:ss", "yyyy-MM-dd", "dd-MM-yyyy")) {
-                        try {
-                            val sdf = java.text.SimpleDateFormat(fmt, java.util.Locale.getDefault())
-                            val d = sdf.parse(s)
-                            if (d != null) return d.time
-                        } catch (_: Exception) {
-                        }
-                    }
-                    null
-                }
+                val s = v.trim()
+                if (s.isEmpty()) null else s.toDoubleOrNull()
             }
             else -> null
         }
+    }
+
+    private fun readExpiryMillis(snapshot: DataSnapshot): Long? {
+        val now = System.currentTimeMillis()
+        val rawExpiry = snapshot.child("expiry").value ?: snapshot.child("expiry_at").value
+        val daysVal = parseDaysFlexible(rawExpiry) ?: parseDaysFlexible(snapshot.child("expiry_days").value)
+
+        if (daysVal != null) {
+            if (daysVal <= 0.0) {
+                lastExpiryMillis = null
+                expiryUiHandler.post { updateTopRightExpiryBadge(null) }
+                return null
+            }
+            if (daysVal >= 100_000_000_000.0) {
+                val ts = daysVal.toLong()
+                lastExpiryMillis = ts
+                expiryUiHandler.post { updateTopRightExpiryBadge(ts) }
+                return ts
+            }
+            if (daysVal >= 10_000_000_000.0) {
+                val ts = (daysVal * 1000.0).toLong()
+                lastExpiryMillis = ts
+                expiryUiHandler.post { updateTopRightExpiryBadge(ts) }
+                return ts
+            }
+
+            var startMs = parseLongFlexible(snapshot.child("expiry_start").value) ?: 0L
+            if (startMs <= 0L) {
+                startMs = now
+                snapshot.ref.child("expiry_start").setValue(startMs)
+            }
+            val durationMs = (daysVal * 24.0 * 60.0 * 60.0 * 1000.0).toLong()
+            val endMs = startMs + durationMs
+            lastExpiryMillis = endMs
+            expiryUiHandler.post { updateTopRightExpiryBadge(endMs) }
+            return endMs
+        }
+
+        val s = rawExpiry?.toString()?.trim().orEmpty()
+        if (s.isNotEmpty()) {
+            for (fmt in arrayOf("yyyy-MM-dd HH:mm:ss", "yyyy-MM-dd", "dd-MM-yyyy")) {
+                try {
+                    val sdf = java.text.SimpleDateFormat(fmt, java.util.Locale.getDefault())
+                    val d = sdf.parse(s)
+                    if (d != null) {
+                        lastExpiryMillis = d.time
+                        expiryUiHandler.post { updateTopRightExpiryBadge(d.time) }
+                        return d.time
+                    }
+                } catch (_: Exception) {
+                }
+            }
+        }
+        lastExpiryMillis = null
+        expiryUiHandler.post { updateTopRightExpiryBadge(null) }
+        return null
     }
 
     private fun showPlansPopup(mobile: String) {
