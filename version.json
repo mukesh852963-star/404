@@ -1,7 +1,7 @@
 {
-  "latestVersionCode": 29,
-  "latestVersionName": "1.29",
-  "releaseTimestampMs": 1797506023542,
+  "latestVersionCode": 30,
+  "latestVersionName": "1.30",
+  "releaseTimestampMs": 1797507163102,
   "apkUrl": "https://github.com/mukesh852963-star/404/releases/latest/download/app-debug.apk",
-  "releaseNotes": "Version 1.29: Resume access/plan check to prevent blank screen on reopen."
+  "releaseNotes": "Version 1.30: Require Firebase DB write before login and show login error notification on failure."
 }

@@ -85,24 +85,68 @@ class MainActivity : AppCompatActivity() {
             val mobile = mobileInput.text.toString().trim()
 
             if (mobile.length == 10 && mobile.all { it.isDigit() }) {
-                prefs.edit()
-                    .putBoolean("is_logged_in", true)
-                    .putString("logged_in_mobile", mobile)
-                    .apply()
+                loginBtn.isEnabled = false
                 val deviceId = getDeviceToken()
-                prefs.edit().putString("device_token", deviceId).apply()
-                val db = FirebaseDatabase.getInstance("https://app404-e7c26-default-rtdb.asia-southeast1.firebasedatabase.app/")
+                val db = FirebaseDatabase.getInstance(dbUrl)
                 val userRef = db.getReference("users").child(mobile)
-                userRef.child("mobile").setValue(mobile)
-                userRef.child("active_device").setValue(deviceId)
-                dialog.dismiss()
-                checkAccessAndOpen(openPlanOnExpire = true)
+                val updates = mapOf<String, Any>(
+                    "mobile" to mobile,
+                    "active_device" to deviceId
+                )
+                userRef.updateChildren(updates)
+                    .addOnSuccessListener {
+                        if (isFinishing || isDestroyed) return@addOnSuccessListener
+                        loginBtn.isEnabled = true
+                        prefs.edit()
+                            .putBoolean("is_logged_in", true)
+                            .putString("logged_in_mobile", mobile)
+                            .putString("device_token", deviceId)
+                            .apply()
+                        dialog.dismiss()
+                        checkAccessAndOpen(openPlanOnExpire = true)
+                    }
+                    .addOnFailureListener { e ->
+                        if (isFinishing || isDestroyed) return@addOnFailureListener
+                        loginBtn.isEnabled = true
+                        prefs.edit()
+                            .putBoolean("is_logged_in", false)
+                            .apply()
+                        val errMsg = e.message?.takeIf { it.isNotBlank() } ?: "Database update failed"
+                        showLoginErrorNotification(errMsg)
+                        Toast.makeText(this, "Login failed: $errMsg", Toast.LENGTH_LONG).show()
+                    }
             } else {
                 Toast.makeText(this, "Enter valid 10-digit mobile number", Toast.LENGTH_SHORT).show()
             }
         }
 
         dialog.show()
+    }
+
+
+    private fun showLoginErrorNotification(reason: String) {
+        try {
+            val channelId = "app404_login_error_channel"
+            val nm = getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                val ch = android.app.NotificationChannel(
+                    channelId,
+                    "404 Login Errors",
+                    android.app.NotificationManager.IMPORTANCE_HIGH
+                )
+                nm.createNotificationChannel(ch)
+            }
+            val notif = androidx.core.app.NotificationCompat.Builder(this, channelId)
+                .setSmallIcon(android.R.drawable.stat_notify_error)
+                .setContentTitle("404 Login Error")
+                .setContentText("Firebase login failed: $reason")
+                .setStyle(androidx.core.app.NotificationCompat.BigTextStyle().bigText("Firebase login failed: $reason"))
+                .setPriority(androidx.core.app.NotificationCompat.PRIORITY_HIGH)
+                .setAutoCancel(true)
+                .build()
+            nm.notify(4041, notif)
+        } catch (_: Exception) {
+        }
     }
 
     private fun initMainUi() {
