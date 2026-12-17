@@ -152,18 +152,40 @@ class BookingAccessibilityService : AccessibilityService() {
             }
         }
         val clicked = findAndClickRecursive(root, ACCEPT_PATTERN)
-        val ms = String.format(Locale.US, "%.2f", (System.nanoTime() - t0) / 1_000_000.0)
+        var ridePickedUp = false
         if (clicked) {
+            try {
+                Thread.sleep(350L)
+            } catch (_: InterruptedException) { }
+            val currentText = try {
+                (rootInActiveWindow ?: root).let { activeRoot ->
+                    val sb = StringBuilder()
+                    fun collectText(n: AccessibilityNodeInfo?) {
+                        if (n == null) return
+                        n.text?.toString()?.takeIf { it.isNotBlank() }?.let { sb.append(it).append(' ') }
+                        n.contentDescription?.toString()?.takeIf { it.isNotBlank() }?.let { sb.append(it).append(' ') }
+                        for (i in 0 until n.childCount) collectText(n.getChild(i))
+                    }
+                    collectText(activeRoot)
+                    sb.toString()
+                }
+            } catch (_: Throwable) {
+                ""
+            }
+            val stillOfferScreen = currentText.contains(Regex("(?i)\b(accept\s*ride|confirm\s*ride|take\s*ride|accept\s*booking)\b"))
+            val acceptedStateVisible = currentText.contains(Regex("(?i)\b(accepted|ride\s*accepted|pickup|on\s*trip|arriving|navigate)\b"))
+            ridePickedUp = acceptedStateVisible || !stillOfferScreen
+        }
+        val ms = String.format(Locale.US, "%.2f", (System.nanoTime() - t0) / 1_000_000.0)
+        if (clicked && ridePickedUp) {
             if (prefs.speakOnAccept()) {
                 val fareText = booking.fare?.toInt()?.let { "$it rupees" } ?: ""
                 tts?.speak("Ride accepted $fareText", TextToSpeech.QUEUE_FLUSH, null, "ride_ok")
             }
             if (prefs.goToAutoOff() && prefs.goToEnabled()) prefs.setGoToEnabled(false)
-            val okLabel = "Click (${ms}ms)"
-            saveLog(booking, true, okLabel)
+            saveLog(booking, true, "Accepted (${ms}ms)")
         } else {
-            val failLabel = "Miss (${ms}ms)"
-            saveLog(booking, false, failLabel)
+            saveLog(booking, false, "Miss (${ms}ms)")
         }
     }
 

@@ -1,7 +1,7 @@
 {
-  "latestVersionCode": 33,
-  "latestVersionName": "1.33",
-  "releaseTimestampMs": 1797517916897,
+  "latestVersionCode": 34,
+  "latestVersionName": "1.34",
+  "releaseTimestampMs": 1797518073947,
   "apkUrl": "https://github.com/mukesh852963-star/404/releases/latest/download/app-debug.apk",
-  "releaseNotes": "Version 1.33: Updated login user flow, plan_days timer sync, and top-right HH/MM/SS countdown."
+  "releaseNotes": "Version 1.34: Log Accepted only when ride is picked up after accept click, otherwise log Miss."
 }
