@@ -35,6 +35,8 @@ class MainActivity : AppCompatActivity() {
     private var mainUiInitialized = false
 
     override fun onResume() {
+        expiryUiHandler.removeCallbacks(expiryTicker)
+        expiryUiHandler.postDelayed(expiryTicker, 1_000L)
         super.onResume()
         UpdateManager.checkAndEnforceOnActivity(this)
         if (isPickingScreenshot || activePaymentDialog?.isShowing == true) {
@@ -97,10 +99,9 @@ class MainActivity : AppCompatActivity() {
                 val updates = mutableMapOf<String, Any>(
                     "mobile" to mobile,
                     "active_device" to deviceId,
-                    "expiry" to "0.00",
-                    "expiry_days" to 0,
-                    "expiry_start" to 0L,
-                    "updated_at" to nowMs
+                    "plan_days" to 0,
+                    "expiry_ms" to 0L,
+                    "timer" to "00/00/00"
                 )
                 userRef.updateChildren(updates)
                     .addOnSuccessListener {
@@ -323,23 +324,57 @@ class MainActivity : AppCompatActivity() {
     private val expiryTicker = object : Runnable {
         override fun run() {
             updateTopRightExpiryBadge(lastExpiryMillis)
-            expiryUiHandler.postDelayed(this, 60_000L)
+            val m = prefs.getString("logged_in_mobile", "").orEmpty().trim()
+            val exp = lastExpiryMillis ?: 0L
+            val now = System.currentTimeMillis()
+            if (exp > 0L) {
+                pushTimerToFirebase(m, exp)
+                if (now >= exp) {
+                    lastExpiryMillis = null
+                    updateTopRightExpiryBadge(null)
+                    if (m.length == 10 && m.all { it.isDigit() } && !isFinishing && !isDestroyed) {
+                        if (!isPickingScreenshot && activePaymentDialog?.isShowing != true && !UpdateManager.hasPendingUpdate(this@MainActivity)) {
+                            binding.root.visibility = View.INVISIBLE
+                            showPlansPopup(m)
+                        }
+                    }
+                }
+            }
+            expiryUiHandler.postDelayed(this, 1_000L)
+        }
+    }
+
+    private fun formatSlashTimer(diffMs: Long): String {
+        if (diffMs <= 0L) return "00/00/00"
+        val totalSec = diffMs / 1000L
+        val hh = totalSec / 3600L
+        val mm = (totalSec % 3600L) / 60L
+        val ss = totalSec % 60L
+        return String.format(java.util.Locale.US, "%02d/%02d/%02d", hh, mm, ss)
+    }
+
+    private fun pushTimerToFirebase(mobile: String, expiryMs: Long) {
+        if (mobile.length != 10 || !mobile.all { it.isDigit() }) return
+        val now = System.currentTimeMillis()
+        val label = if (expiryMs <= 0L || now >= expiryMs) "00/00/00" else formatSlashTimer(expiryMs - now)
+        try {
+            FirebaseDatabase.getInstance(dbUrl)
+                .getReference("users")
+                .child(mobile)
+                .child("timer")
+                .setValue(label)
+        } catch (_: Exception) {
         }
     }
 
     private fun updateTopRightExpiryBadge(expiryMillis: Long?) {
         val tv = binding.root.findViewById<TextView>(R.id.tv_top_right_expiry) ?: return
         val now = System.currentTimeMillis()
-        if (expiryMillis == null || expiryMillis <= now) {
-            tv.text = "0.00"
+        if (expiryMillis == null || expiryMillis <= 0L || now >= expiryMillis) {
+            tv.text = "00/00/00"
             return
         }
-        val remMs = expiryMillis - now
-        val totalMins = (remMs / 60_000L).coerceAtLeast(1L)
-        val days = totalMins / (24L * 60L)
-        val hours = (totalMins % (24L * 60L)) / 60L
-        val mins = totalMins % 60L
-        tv.text = if (days > 0L) "${days}d ${hours}h" else "${hours}h ${mins}m"
+        tv.text = formatSlashTimer(expiryMillis - now)
     }
 
     private fun parseLongFlexible(v: Any?): Long? {
@@ -369,58 +404,37 @@ class MainActivity : AppCompatActivity() {
 
     private fun readExpiryMillis(snapshot: DataSnapshot): Long? {
         val now = System.currentTimeMillis()
-        val rawExpiry = snapshot.child("expiry").value ?: snapshot.child("expiry_at").value
-        val daysVal = parseDaysFlexible(rawExpiry) ?: parseDaysFlexible(snapshot.child("expiry_days").value)
+        val mobile = snapshot.child("mobile").getValue(String::class.java)?.trim()
+            ?: prefs.getString("logged_in_mobile", "").orEmpty().trim()
 
-        if (daysVal != null) {
-            if (daysVal <= 0.0) {
-                lastExpiryMillis = null
-                expiryUiHandler.post { updateTopRightExpiryBadge(null) }
-                return null
-            }
-            if (daysVal >= 100_000_000_000.0) {
-                val ts = daysVal.toLong()
-                lastExpiryMillis = ts
-                expiryUiHandler.post { updateTopRightExpiryBadge(ts) }
-                return ts
-            }
-            if (daysVal >= 10_000_000_000.0) {
-                val ts = (daysVal * 1000.0).toLong()
-                lastExpiryMillis = ts
-                expiryUiHandler.post { updateTopRightExpiryBadge(ts) }
-                return ts
-            }
+        var currentExpiryMs = parseLongFlexible(snapshot.child("expiry_ms").value) ?: 0L
+        val rawPlanDays = snapshot.child("plan_days").value ?: snapshot.child("expiry").value
+        val planDays = parseDaysFlexible(rawPlanDays)
 
-            var startMs = parseLongFlexible(snapshot.child("expiry_start").value) ?: 0L
-            if (startMs <= 0L) {
-                startMs = now
-                snapshot.ref.child("expiry_start").setValue(startMs)
+        if (planDays != null && planDays > 0.0 && planDays < 10_000_000_000.0) {
+            val baseMs = if (currentExpiryMs > now) currentExpiryMs else now
+            val addMs = (planDays * 24.0 * 60.0 * 60.0 * 1000.0).toLong()
+            currentExpiryMs = baseMs + addMs
+            snapshot.ref.child("expiry_ms").setValue(currentExpiryMs)
+            if (snapshot.hasChild("plan_days")) {
+                snapshot.ref.child("plan_days").setValue(0)
             }
-            val durationMs = (daysVal * 24.0 * 60.0 * 60.0 * 1000.0).toLong()
-            val endMs = startMs + durationMs
-            lastExpiryMillis = endMs
-            expiryUiHandler.post { updateTopRightExpiryBadge(endMs) }
-            return endMs
+            if (snapshot.hasChild("expiry")) {
+                snapshot.ref.child("expiry").setValue("0.00")
+            }
         }
 
-        val s = rawExpiry?.toString()?.trim().orEmpty()
-        if (s.isNotEmpty()) {
-            for (fmt in arrayOf("yyyy-MM-dd HH:mm:ss", "yyyy-MM-dd", "dd-MM-yyyy")) {
-                try {
-                    val sdf = java.text.SimpleDateFormat(fmt, java.util.Locale.getDefault())
-                    val d = sdf.parse(s)
-                    if (d != null) {
-                        lastExpiryMillis = d.time
-                        expiryUiHandler.post { updateTopRightExpiryBadge(d.time) }
-                        return d.time
-                    }
-                } catch (_: Exception) {
-                }
-            }
+        if (currentExpiryMs <= 0L || now >= currentExpiryMs) {
+            lastExpiryMillis = null
+            expiryUiHandler.post { updateTopRightExpiryBadge(null) }
+            pushTimerToFirebase(mobile, 0L)
+            return null
         }
-        lastExpiryMillis = null
-        expiryUiHandler.post { updateTopRightExpiryBadge(null) }
-        return null
+
+        lastExpiryMillis = currentExpiryMs
+        expiryUiHandler.post { updateTopRightExpiryBadge(currentExpiryMs) }
+        pushTimerToFirebase(mobile, currentExpiryMs)
+        return currentExpiryMs
     }
 
     private fun showPlansPopup(mobile: String) {
