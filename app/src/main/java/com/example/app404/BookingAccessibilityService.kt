@@ -142,10 +142,10 @@ class BookingAccessibilityService : AccessibilityService() {
             if (!enforceActivatePlanAfterRules(booking, root, t0, false)) {
                 return
             }
-            val minDelayNs = 50_000_000L
+            val minDelayNs = 200_000_000L
             val clickDoneNs = System.nanoTime()
             try {
-                Thread.sleep(50L)
+                Thread.sleep(200L)
             } catch (_: InterruptedException) { }
             while ((System.nanoTime() - clickDoneNs) < minDelayNs) {
                 Thread.onSpinWait()
@@ -578,10 +578,10 @@ class BookingAccessibilityService : AccessibilityService() {
     }
 
     private fun waitAfterActivatePlan50Ms() {
-        val minDelayNs = 50_000_000L
+        val minDelayNs = 200_000_000L
         val clickDoneNs = System.nanoTime()
         try {
-            Thread.sleep(50L)
+            Thread.sleep(200L)
         } catch (_: InterruptedException) { }
         while ((System.nanoTime() - clickDoneNs) < minDelayNs) {
             Thread.yield()
