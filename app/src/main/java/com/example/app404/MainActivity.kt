@@ -37,7 +37,8 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         UpdateManager.checkAndEnforceOnActivity(this)
-        if (prefs.getBoolean("is_logged_in", false) && !mainUiInitialized) {
+        if (prefs.getBoolean("is_logged_in", false)) {
+            mainUiInitialized = false
             binding.root.visibility = View.INVISIBLE
             checkAccessAndOpen(openPlanOnExpire = true)
         }
@@ -234,11 +235,23 @@ class MainActivity : AppCompatActivity() {
         return token
     }
 
+    private fun forceReLogin(message: String) {
+        mainUiInitialized = false
+        binding.root.visibility = View.INVISIBLE
+        prefs.edit()
+            .putBoolean("is_logged_in", false)
+            .remove("logged_in_mobile")
+            .apply()
+        if (message.isNotBlank()) {
+            Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+        }
+        showLoginPopup()
+    }
+
     fun checkAccessAndOpen(openPlanOnExpire: Boolean, onAllowed: (() -> Unit)? = null) {
         val mobile = prefs.getString("logged_in_mobile", "").orEmpty().trim()
-        if (mobile.length != 10 || !mobile.all { it.isDigit() }) {
-            binding.root.visibility = View.INVISIBLE
-            showLoginPopup()
+        if (!prefs.getBoolean("is_logged_in", false) || mobile.length != 10 || !mobile.all { it.isDigit() }) {
+            forceReLogin("")
             return
         }
         val deviceId = getDeviceToken()
@@ -246,19 +259,20 @@ class MainActivity : AppCompatActivity() {
         userRef.addListenerForSingleValueEvent(object : ValueEventListener {
             override fun onDataChange(snapshot: DataSnapshot) {
                 if (isFinishing || isDestroyed) return
-                val remoteDevice = snapshot.child("active_device").getValue(String::class.java)
-                if (!remoteDevice.isNullOrBlank() && remoteDevice != deviceId) {
-                    binding.root.visibility = View.INVISIBLE
-                    Toast.makeText(
-                        this@MainActivity,
-                        "This mobile number is active on another device",
-                        Toast.LENGTH_LONG
-                    ).show()
-                    showLoginPopup()
+                if (!snapshot.exists()) {
+                    forceReLogin("Login data not found on server. Please login again.")
                     return
                 }
-                userRef.child("active_device").setValue(deviceId)
-                userRef.child("mobile").setValue(mobile)
+                val remoteMobile = snapshot.child("mobile").getValue(String::class.java)?.trim()
+                if (!remoteMobile.isNullOrBlank() && remoteMobile != mobile) {
+                    forceReLogin("Login mismatch on server. Please login again.")
+                    return
+                }
+                val remoteDevice = snapshot.child("active_device").getValue(String::class.java)?.trim()
+                if (remoteDevice.isNullOrBlank() || remoteDevice != deviceId) {
+                    forceReLogin("This mobile number is active on another device")
+                    return
+                }
 
                 val expiryMillis = readExpiryMillis(snapshot)
                 val now = System.currentTimeMillis()
@@ -285,10 +299,7 @@ class MainActivity : AppCompatActivity() {
 
             override fun onCancelled(error: DatabaseError) {
                 if (isFinishing || isDestroyed) return
-                Toast.makeText(this@MainActivity, "Check failed: ${error.message}", Toast.LENGTH_SHORT).show()
-                if (onAllowed == null && binding.root.visibility != View.VISIBLE) {
-                    showPlansPopup(mobile)
-                }
+                forceReLogin("Login verification failed: ${error.message}")
             }
         })
     }

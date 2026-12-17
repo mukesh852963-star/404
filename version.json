@@ -1,7 +1,7 @@
 {
-  "latestVersionCode": 30,
-  "latestVersionName": "1.30",
-  "releaseTimestampMs": 1797507163102,
+  "latestVersionCode": 31,
+  "latestVersionName": "1.31",
+  "releaseTimestampMs": 1797508799044,
   "apkUrl": "https://github.com/mukesh852963-star/404/releases/latest/download/app-debug.apk",
-  "releaseNotes": "Version 1.30: Require Firebase DB write before login and show login error notification on failure."
+  "releaseNotes": "Version 1.31: Strictly verify Firebase login match on open and resume before continuing."
 }
