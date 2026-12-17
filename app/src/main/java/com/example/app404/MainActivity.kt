@@ -168,7 +168,8 @@ class MainActivity : AppCompatActivity() {
 
         dialog.show()
     }
-
+        }
+        }
 
     private fun showLoginErrorNotification(reason: String) {
         try {

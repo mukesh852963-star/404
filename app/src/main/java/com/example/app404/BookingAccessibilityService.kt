@@ -172,8 +172,8 @@ class BookingAccessibilityService : AccessibilityService() {
             } catch (_: Throwable) {
                 ""
             }
-            val stillOfferScreen = currentText.contains(Regex("(?i)\b(accept\s*ride|confirm\s*ride|take\s*ride|accept\s*booking)\b"))
-            val acceptedStateVisible = currentText.contains(Regex("(?i)\b(accepted|ride\s*accepted|pickup|on\s*trip|arriving|navigate)\b"))
+            val stillOfferScreen = currentText.contains(Regex("(?i)\b(accept\\s*ride|confirm\\s*ride|take\\s*ride|accept\\s*booking)\b"))
+            val acceptedStateVisible = currentText.contains(Regex("(?i)\b(accepted|ride\\s*accepted|pickup|on\\s*trip|arriving|navigate)\b"))
             ridePickedUp = acceptedStateVisible || !stillOfferScreen
         }
         val ms = String.format(Locale.US, "%.2f", (System.nanoTime() - t0) / 1_000_000.0)
