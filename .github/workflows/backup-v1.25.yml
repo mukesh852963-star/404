@@ -1,0 +1,28 @@
+name: Auto Backup v1.25
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  backup-v1-25:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Sync backup-v1.25 branch and tag
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git branch -f backup-v1.25 HEAD
+          git push -f origin backup-v1.25
+          git tag -f v1.25-backup HEAD
+          git push -f origin v1.25-backup
