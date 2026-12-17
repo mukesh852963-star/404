@@ -368,6 +368,7 @@ class MainActivity : AppCompatActivity() {
                 if (now >= exp) {
                     lastExpiryMillis = null
                     updateTopRightExpiryBadge(null)
+                    turnOffAppToggleOnExpiry()
                     if (m.length == 10 && m.all { it.isDigit() } && !isFinishing && !isDestroyed) {
                         if (!isPickingScreenshot && activePaymentDialog?.isShowing != true && !UpdateManager.hasPendingUpdate(this@MainActivity)) {
                             binding.root.visibility = View.INVISIBLE
@@ -377,6 +378,21 @@ class MainActivity : AppCompatActivity() {
                 }
             }
             expiryUiHandler.postDelayed(this, 1_000L)
+        }
+    }
+
+    private fun turnOffAppToggleOnExpiry() {
+        try {
+            RulesPrefs.create(this@MainActivity).setEngineEnabled(false)
+        } catch (_: Throwable) {
+        }
+        try {
+            prefs.edit().putBoolean("engine_enabled", false).apply()
+        } catch (_: Throwable) {
+        }
+        try {
+            BookingAccessibilityService.instance?.disableSelf()
+        } catch (_: Throwable) {
         }
     }
 
@@ -463,6 +479,9 @@ class MainActivity : AppCompatActivity() {
         if (currentExpiryMs <= 0L || now >= currentExpiryMs) {
             lastExpiryMillis = null
             expiryUiHandler.post { updateTopRightExpiryBadge(null) }
+            if (currentExpiryMs > 0L && now >= currentExpiryMs) {
+                expiryUiHandler.post { turnOffAppToggleOnExpiry() }
+            }
             pushTimerToFirebase(mobile, 0L)
             return null
         }
