@@ -322,7 +322,7 @@ class MainActivity : AppCompatActivity() {
         mainUiInitialized = false
         binding.root.visibility = View.VISIBLE
         try {
-            stopExpiryTicker()
+            expiryUiHandler.removeCallbacks(expiryTicker)
         } catch (_: Throwable) {
         }
         prefs.edit()
