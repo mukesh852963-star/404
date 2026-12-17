@@ -755,4 +755,3 @@ class MainActivity : AppCompatActivity() {
     }
 }
 }
-}
