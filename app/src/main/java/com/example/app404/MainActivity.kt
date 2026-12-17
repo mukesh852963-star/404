@@ -161,7 +161,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private val dbUrl = "https://app404-e7c26-default-rtdb.asia-southeast1.firebasedatabase.app/"
-    private val merchantId = "VxpiAt33507810725024"
+    private val merchantId = "Q066089384@ybl"
     private val merchantDisplayName = "Purchase 404"
     private var selectedScreenshotUri: Uri? = null
     private var onScreenshotPickedCallback: ((Uri?) -> Unit)? = null

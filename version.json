@@ -1,7 +1,7 @@
 {
-  "latestVersionCode": 27,
-  "latestVersionName": "1.27",
-  "releaseTimestampMs": 1797504192512,
+  "latestVersionCode": 28,
+  "latestVersionName": "1.28",
+  "releaseTimestampMs": 1797505609496,
   "apkUrl": "https://github.com/mukesh852963-star/404/releases/latest/download/app-debug.apk",
-  "releaseNotes": "Version 1.27: Mobile login, Firebase Realtime Database, plans, Purchase 404 payment/help, and access checks."
+  "releaseNotes": "Version 1.28: Updated UPI payment ID Q066089384@ybl."
 }
