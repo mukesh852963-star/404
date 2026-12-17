@@ -180,6 +180,10 @@ object UpdateManager {
         nm.notify(NOTIF_ID, notif)
     }
 
+    fun hasPendingUpdate(context: Context): Boolean {
+        return activeDialog?.isShowing == true || isUpdateAvailable(context) || isExpiredLockout(context)
+    }
+
     fun checkAndEnforceOnActivity(activity: Activity) {
         if (activity.intent?.getBooleanExtra("trigger_update_now", false) == true) {
             activity.intent.removeExtra("trigger_update_now")

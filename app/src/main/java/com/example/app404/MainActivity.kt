@@ -289,7 +289,7 @@ class MainActivity : AppCompatActivity() {
                         initMainUi()
                     }
                 } else {
-                    if (isPickingScreenshot || activePaymentDialog?.isShowing == true) {
+                    if (isPickingScreenshot || activePaymentDialog?.isShowing == true || UpdateManager.hasPendingUpdate(this@MainActivity)) {
                         return
                     }
                     binding.root.visibility = View.INVISIBLE
@@ -344,6 +344,9 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showPlansPopup(mobile: String) {
+        if (UpdateManager.hasPendingUpdate(this)) {
+            return
+        }
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(40, 28, 40, 24)
