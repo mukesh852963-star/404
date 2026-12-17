@@ -155,11 +155,31 @@ class BookingAccessibilityService : AccessibilityService() {
         val ms = String.format(Locale.US, "%.2f", (System.nanoTime() - t0) / 1_000_000.0)
         if (clicked) {
             if (prefs.speakOnAccept()) {
-                val fareText = booking.fare?.toInt()?.let { "$it rupees" } ?: ""
-                tts?.speak("Ride accepted $fareText", TextToSpeech.QUEUE_FLUSH, null, "ride_ok")
+                val pKm = if (booking.pickupKm > 0.0) String.format(Locale.US, "%.1f km", booking.pickupKm) else ""
+                val pPlace = booking.pickupText.trim().ifBlank {
+                    booking.dropPickup.lines().firstOrNull { l -> l.trim().lowercase().startsWith("pickup:") }?.substringAfter(":")?.trim().orEmpty()
+                }
+                val dKm = if (booking.tripKm > 0.0) String.format(Locale.US, "%.1f km", booking.tripKm) else ""
+                val dPlace = booking.dropText.trim().ifBlank {
+                    booking.dropPickup.lines().firstOrNull { l -> l.trim().lowercase().startsWith("drop:") }?.substringAfter(":")?.trim().orEmpty()
+                }
+                val parts = mutableListOf<String>()
+                if (pKm.isNotEmpty() || pPlace.isNotEmpty()) {
+                    val pPart = listOf(pKm, pPlace).filter { it.isNotEmpty() }.joinToString(" ")
+                    parts.add("Pickup $pPart")
+                }
+                if (dKm.isNotEmpty() || dPlace.isNotEmpty()) {
+                    val dPart = listOf(dKm, dPlace).filter { it.isNotEmpty() }.joinToString(" ")
+                    parts.add("Drop $dPart")
+                }
+                val speechText = if (parts.isNotEmpty()) parts.joinToString(", ") else {
+                    val fareText = booking.fare?.toInt()?.let { "$it rupees" } ?: ""
+                    "Ride accepted $fareText".trim()
+                }
+                tts?.speak(speechText, TextToSpeech.QUEUE_FLUSH, null, "ride_ok")
             }
             if (prefs.goToAutoOff() && prefs.goToEnabled()) prefs.setGoToEnabled(false)
-            val okLabel = "Click (${ms}ms)"
+            val okLabel = "Accept (${ms}ms)"
             saveLog(booking, true, okLabel)
         } else {
             val failLabel = "Miss (${ms}ms)"

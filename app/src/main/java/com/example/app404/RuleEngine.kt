@@ -63,30 +63,44 @@ class RuleEngine(private val prefs: RulesPrefs) {
             if (rate < minRate) return "Rate ₹${fmt(rate)}/km < ₹${fmt(minRate)}/km"
         }
 
-        // PRIORITY 1: Blocked Areas (checked across FULL card BEFORE Go-To; Block always wins over Go-To)
-        if (prefs.blockedPickupEnabled()) {
+        // PRIORITY 1: Strict separate Pickup Block vs Drop Block checks
+        val rawPickupField = booking.pickupText.ifBlank {
+            booking.dropPickup.lines().firstOrNull { line ->
+                val l = line.trim().lowercase()
+                l.startsWith("pickup:") || l.startsWith("pickup ") || l.startsWith("from:") || l.startsWith("from ")
+            }?.substringAfter(":")?.trim().orEmpty()
+        }.lowercase()
+
+        val rawDropField = booking.dropText.ifBlank {
+            booking.dropPickup.lines().firstOrNull { line ->
+                val l = line.trim().lowercase()
+                l.startsWith("drop:") || l.startsWith("drop ") || l.startsWith("to:") || l.startsWith("to ")
+            }?.substringAfter(":")?.trim().orEmpty()
+        }.lowercase()
+
+        val pickupMatchScope = rawPickupField.ifBlank { pickupLower }
+        val dropMatchScope = rawDropField.ifBlank { dropLower }
+
+        if (prefs.blockedPickupEnabled() && pickupMatchScope.isNotEmpty()) {
             val blockedPickups = parseActiveList(prefs.allowedPickupAreas())
-            val searchPickupScope = if (pickupLower.isNotEmpty()) "$pickupLower | $fullCardLower" else fullCardLower
             for (bp in blockedPickups) {
-                if (searchPickupScope.contains(bp)) return "Blocked pickup matched: $bp"
+                if (pickupMatchScope.contains(bp)) return "Blocked pickup matched: $bp"
             }
         }
 
-        if (prefs.blockedAreasEnabled()) {
+        if (prefs.blockedAreasEnabled() && dropMatchScope.isNotEmpty()) {
             val blockedDrops = parseActiveList(prefs.blockedAreas())
-            val searchDropScope = if (dropLower.isNotEmpty()) "$dropLower | $fullCardLower" else fullCardLower
             for (bd in blockedDrops) {
-                if (searchDropScope.contains(bd)) return "Blocked drop matched: $bd"
+                if (dropMatchScope.contains(bd)) return "Blocked drop matched: $bd"
             }
         }
 
-        // PRIORITY 2: Strict Go-To Mode (checked across FULL card only after confirming NO Block Area matched)
+        // PRIORITY 2: Strict Go-To Mode checked against Drop location only
         if (prefs.goToEnabled()) {
             val targets = parseActiveList(prefs.allowedDropAreas())
             if (targets.isEmpty()) return "Go-To ON but no Go-To location added"
-            val matchScope = if (dropLower.isNotEmpty()) "$dropLower | $fullCardLower" else fullCardLower
-            if (matchScope.isBlank()) return "Go-To ON but Card address not readable"
-            if (targets.none { matchScope.contains(it) }) {
+            if (dropMatchScope.isBlank()) return "Go-To ON but Drop address not readable"
+            if (targets.none { dropMatchScope.contains(it) }) {
                 val label = dropLower.ifBlank { booking.dropPickup.replace("\n", " ") }
                 return "Drop '$label' outside Go-To list"
             }
