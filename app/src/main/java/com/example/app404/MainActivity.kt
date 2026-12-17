@@ -32,10 +32,15 @@ class MainActivity : AppCompatActivity() {
     private lateinit var checksFragment: ChecksFragment
 
     private val prefs by lazy { getSharedPreferences("gate_404_prefs", Context.MODE_PRIVATE) }
+    private var mainUiInitialized = false
 
     override fun onResume() {
         super.onResume()
         UpdateManager.checkAndEnforceOnActivity(this)
+        if (prefs.getBoolean("is_logged_in", false) && !mainUiInitialized) {
+            binding.root.visibility = View.INVISIBLE
+            checkAccessAndOpen(openPlanOnExpire = true)
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -102,6 +107,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun initMainUi() {
         binding.root.visibility = View.VISIBLE
+        mainUiInitialized = true
 
         statusFragment = StatusFragment()
         rulesFragment = RulesFragment()

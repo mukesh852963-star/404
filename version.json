@@ -1,7 +1,7 @@
 {
-  "latestVersionCode": 28,
-  "latestVersionName": "1.28",
-  "releaseTimestampMs": 1797505609496,
+  "latestVersionCode": 29,
+  "latestVersionName": "1.29",
+  "releaseTimestampMs": 1797506023542,
   "apkUrl": "https://github.com/mukesh852963-star/404/releases/latest/download/app-debug.apk",
-  "releaseNotes": "Version 1.28: Updated UPI payment ID Q066089384@ybl."
+  "releaseNotes": "Version 1.29: Resume access/plan check to prevent blank screen on reopen."
 }
