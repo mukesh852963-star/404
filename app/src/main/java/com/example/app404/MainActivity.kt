@@ -55,7 +55,10 @@ class MainActivity : AppCompatActivity() {
         setContentView(binding.root)
 
         binding.root.visibility = View.VISIBLE
-        if (!prefs.getBoolean("is_logged_in", false)) {
+        mainUiInitialized = false
+        val savedMobile = prefs.getString("logged_in_mobile", "").orEmpty().trim()
+        if (!prefs.getBoolean("is_logged_in", false) || savedMobile.length != 10 || !savedMobile.all { it.isDigit() }) {
+            prefs.edit().putBoolean("is_logged_in", false).remove("logged_in_mobile").apply()
             showLoginPopup()
         } else {
             checkAccessAndOpen(openPlanOnExpire = true)
@@ -318,6 +321,10 @@ class MainActivity : AppCompatActivity() {
     private fun forceReLogin(message: String) {
         mainUiInitialized = false
         binding.root.visibility = View.VISIBLE
+        try {
+            stopExpiryTicker()
+        } catch (_: Throwable) {
+        }
         prefs.edit()
             .putBoolean("is_logged_in", false)
             .remove("logged_in_mobile")
