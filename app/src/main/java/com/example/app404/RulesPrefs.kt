@@ -126,6 +126,12 @@ class RulesPrefs(context: Context) {
     fun appUberEnabled(): Boolean = sp.getBoolean("app_uber_enabled", true)
     fun setAppUberEnabled(v: Boolean) = sp.edit().putBoolean("app_uber_enabled", v).apply()
     fun appOlaEnabled(): Boolean = sp.getBoolean("app_ola_enabled", true)
+
+    fun isOnTripActive(): Boolean = sp.getBoolean("on_trip_active", false)
+    fun setOnTripActive(active: Boolean, appName: String = "") {
+        sp.edit().putBoolean("on_trip_active", active).putString("on_trip_app", if (active) appName else "").apply()
+    }
+    fun onTripApp(): String = sp.getString("on_trip_app", "") ?: ""
     fun setAppOlaEnabled(v: Boolean) = sp.edit().putBoolean("app_ola_enabled", v).apply()
 
 }

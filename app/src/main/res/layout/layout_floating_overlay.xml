@@ -1,23 +1,52 @@
 <?xml version="1.0" encoding="utf-8"?>
-<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/overlay_root"
-    android:layout_width="44dp"
-    android:layout_height="44dp"
-    android:background="@drawable/bg_floating_circle"
-    android:clickable="true"
-    android:elevation="8dp"
-    android:focusable="false">
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:gravity="center_horizontal"
+    android:orientation="vertical">
+
+    <FrameLayout
+        android:id="@+id/overlay_bubble_wrap"
+        android:layout_width="52dp"
+        android:layout_height="52dp"
+        android:background="@drawable/bg_floating_circle"
+        android:elevation="8dp">
+
+        <ImageView
+            android:id="@+id/iv_overlay_lock_icon"
+            android:layout_width="16dp"
+            android:layout_height="16dp"
+            android:layout_gravity="top|end"
+            android:src="@android:drawable/ic_lock_lock"
+            android:visibility="gone"
+            android:contentDescription="On Trip Lock" />
+
+        <TextView
+            android:id="@+id/tv_overlay_state"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:clickable="false"
+            android:focusable="false"
+            android:gravity="center"
+            android:text="OFF"
+            android:textColor="#D97706"
+            android:textSize="11sp"
+            android:textStyle="bold" />
+    </FrameLayout>
 
     <TextView
-        android:id="@+id/tv_overlay_state"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:clickable="false"
-        android:focusable="false"
-        android:gravity="center"
-        android:text="OFF"
-        android:textColor="#D97706"
-        android:textSize="12sp"
-        android:textStyle="bold" />
+        android:id="@+id/btn_finish_trip_overlay"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:background="#B91C1C"
+        android:paddingHorizontal="10dp"
+        android:paddingVertical="6dp"
+        android:text="Finish Trip"
+        android:textColor="#FFFFFF"
+        android:textSize="11sp"
+        android:textStyle="bold"
+        android:visibility="gone" />
 
-</FrameLayout>
+</LinearLayout>

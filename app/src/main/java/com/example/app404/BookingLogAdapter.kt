@@ -36,13 +36,23 @@ class BookingLogAdapter : RecyclerView.Adapter<BookingLogAdapter.ViewHolder>() {
             val tripStr = String.format(Locale.US, "%.1f", entity.tripKm)
 
             binding.tvAppName.text = entity.appName
+              val (appColor, appIconRes) = when (entity.appName.lowercase(Locale.US)) {
+                  "rapido" -> Pair(android.graphics.Color.parseColor("#FACC15"), android.R.drawable.ic_menu_directions)
+                  "uber" -> Pair(android.graphics.Color.parseColor("#E5E7EB"), android.R.drawable.ic_menu_mylocation)
+                  "ola" -> Pair(android.graphics.Color.parseColor("#84CC16"), android.R.drawable.ic_menu_compass)
+                  else -> Pair(android.graphics.Color.parseColor("#38BDF8"), android.R.drawable.ic_menu_info_details)
+              }
+              binding.tvAppName.setTextColor(appColor)
+              binding.ivAppIcon.setImageResource(appIconRes)
+              binding.ivAppIcon.setColorFilter(appColor)
             binding.tvFare.text = "₹$fareStr"
             binding.tvPickupKm.text = "Pickup: ${pickStr} km"
             binding.tvTripKm.text = "  |  Trip: ${tripStr} km"
             binding.tvDropPickup.text = if (entity.fullCardText.isNotBlank()) entity.fullCardText else entity.dropPickup
 
             val cleanStatus = when {
-                entity.reason.contains("Monitor", ignoreCase = true) -> "WATCH  "
+                entity.reason.equals("On Trip", ignoreCase = true) -> "ON TRIP  "
+                  entity.reason.contains("Monitor", ignoreCase = true) -> "WATCH  "
                 entity.status.equals("ACCEPTED", ignoreCase = true) -> "ACCEPTED  "
                 else -> "DECLINED  "
             }

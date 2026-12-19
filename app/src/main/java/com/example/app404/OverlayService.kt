@@ -3,6 +3,8 @@ package com.example.app404
 import android.accessibilityservice.AccessibilityServiceInfo
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.app.AlertDialog
+import android.widget.ImageView
 import android.app.Service
 import android.content.Context
 import android.content.Intent
@@ -30,6 +32,7 @@ class OverlayService : Service() {
 
     private var windowManager: WindowManager? = null
     private var overlayView: View? = null
+    private var finishMenuVisible = false
     private val prefs by lazy { RulesPrefs.create(this) }
     private val shizukuEngine by lazy { ShizukuEngine(this) }
     private val handler = Handler(Looper.getMainLooper())
@@ -96,6 +99,9 @@ class OverlayService : Service() {
         windowManager?.addView(view, params)
 
         setupDragAndTap(view, params)
+        view.findViewById<View>(R.id.btn_finish_trip_overlay)?.setOnClickListener {
+            showFinishTripConfirm()
+        }
         updateOverlayState()
     }
 
@@ -148,7 +154,12 @@ class OverlayService : Service() {
     }
 
     private fun handleBubbleTap() {
-        val permOk = isAccessibilityGranted() || ShizukuEngine.isShizukuReady() || ShizukuEngine.isShizukuReady()
+        if (prefs.isOnTripActive()) {
+            finishMenuVisible = !finishMenuVisible
+            updateOverlayState()
+            return
+        }
+        val permOk = isAccessibilityGranted() || ShizukuEngine.isShizukuReady()
         if (!permOk) {
             ShizukuEngine.requestPermissionIfNeeded()
             Toast.makeText(this, "Accessibility permission grant karein", Toast.LENGTH_SHORT).show()
@@ -166,9 +177,50 @@ class OverlayService : Service() {
         Toast.makeText(this, if (next) "404 ON" else "404 OFF", Toast.LENGTH_SHORT).show()
     }
 
+    private fun showFinishTripConfirm() {
+        val ctx = overlayView?.context ?: this
+        val builder = AlertDialog.Builder(ctx)
+            .setTitle("Finish Trip?")
+            .setMessage("Kya aap trip finish karke Active/Watch mode mein aana chahte hain?")
+            .setPositiveButton("Finish") { _, _ ->
+                finishMenuVisible = false
+                BookingAccessibilityService.setOnTripState(false, "")
+                updateOverlayState()
+                Toast.makeText(this, "Trip finished", Toast.LENGTH_SHORT).show()
+            }
+            .setNegativeButton("Cancel", null)
+        val dialog = builder.create()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            dialog.window?.setType(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY)
+        }
+        dialog.show()
+    }
+
     private fun updateOverlayState() {
         val view = overlayView ?: return
         val tv = view.findViewById<TextView>(R.id.tv_overlay_state) ?: return
+        val lockIcon = view.findViewById<ImageView>(R.id.iv_overlay_lock_icon)
+        val finishBtn = view.findViewById<View>(R.id.btn_finish_trip_overlay)
+        val bubbleWrap = view.findViewById<View>(R.id.overlay_bubble_wrap)
+
+        if (prefs.isOnTripActive()) {
+            tv.text = "On Trip"
+            tv.setTextColor(Color.WHITE)
+            lockIcon?.visibility = View.VISIBLE
+            finishBtn?.visibility = if (finishMenuVisible) View.VISIBLE else View.GONE
+            bubbleWrap?.background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(Color.parseColor("#EA580C"))
+                setStroke(4, Color.parseColor("#FED7AA"))
+            }
+            return
+        }
+
+        finishMenuVisible = false
+        lockIcon?.visibility = View.GONE
+        finishBtn?.visibility = View.GONE
+        bubbleWrap?.background = getDrawable(R.drawable.bg_floating_circle)
+
         val permOk = isAccessibilityGranted()
         val engineOn = prefs.engineEnabled()
         val isMonitor = prefs.serviceMode().equals("monitor", ignoreCase = true)

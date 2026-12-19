@@ -111,7 +111,13 @@ class BookingParser {
 
     // 1. Dedicated Uber Parser (foreground + minimized popup bottom-sheet)
     private fun parseUber(root: AccessibilityNodeInfo, lines: List<String>): ParsedBooking? {
-        val acceptText = findButtonText(root, UBER_ACCEPT) ?: return null
+        val acceptText = findButtonText(root, UBER_ACCEPT) ?: run {
+            val hasUberHint = lines.any { l ->
+                val low = l.lowercase()
+                low.contains("uber") || low.contains("match") || low.contains("exclusive") || low.contains("request")
+            }
+            if (hasUberHint) "UberCard" else return null
+        }
         val joined = lines.joinToString(" | ")
         val fullCard = lines.joinToString("\n")
         val (totalFare, extraAmt) = extractFareBreakdown(lines)

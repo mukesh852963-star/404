@@ -22,6 +22,7 @@ import kotlinx.coroutines.launch
 import java.util.Calendar
 
 class StatusFragment : Fragment() {
+    private var btnFinishOnTripRef: android.widget.Button? = null
 
     private var _binding: FragmentStatusBinding? = null
     private val binding get() = _binding!!
@@ -187,6 +188,25 @@ class StatusFragment : Fragment() {
             wire(cbOla) { prefsCb.setAppOlaEnabled(it) }
             appRow.addView(cbRapido); appRow.addView(cbUber); appRow.addView(cbOla)
             val btnIdx = toggleParent.indexOfChild(binding.btnToggleEngine)
+
+            val btnFinishOnTrip = android.widget.Button(requireContext()).apply {
+                btnFinishOnTripRef = this
+                text = "Finish Trip"
+                visibility = if (prefsCb.isOnTripActive()) android.view.View.VISIBLE else android.view.View.GONE
+                setOnClickListener {
+                    android.app.AlertDialog.Builder(requireContext())
+                        .setTitle("Finish Trip?")
+                        .setMessage("Trip finish karke Active/Watch mode mein aana hai?")
+                        .setPositiveButton("Finish") { _, _ ->
+                            BookingAccessibilityService.setOnTripState(false, "")
+                            visibility = android.view.View.GONE
+                            android.widget.Toast.makeText(requireContext(), "Active/Watch mode", android.widget.Toast.LENGTH_SHORT).show()
+                        }
+                        .setNegativeButton("Cancel", null)
+                        .show()
+                }
+            }
+            if (btnIdx >= 0) toggleParent.addView(btnFinishOnTrip, btnIdx + 2)
             if (btnIdx >= 0) toggleParent.addView(appRow, btnIdx + 1)
         }
 
@@ -246,6 +266,7 @@ class StatusFragment : Fragment() {
     }
 
     override fun onResume() {
+        btnFinishOnTripRef?.visibility = if (RulesPrefs.create(requireContext()).isOnTripActive()) android.view.View.VISIBLE else android.view.View.GONE
         super.onResume()
         updateStatus()
     }

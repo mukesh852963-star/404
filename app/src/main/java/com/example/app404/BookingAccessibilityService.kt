@@ -21,6 +21,22 @@ import kotlin.random.Random
 class BookingAccessibilityService : AccessibilityService() {
 
     companion object {
+
+        fun notifyAppTogglesChanged() {
+            instance?.let { svc ->
+                svc.lastAppCacheSyncMs = 0L
+                val pr = RulesPrefs.create(svc)
+                svc.cachedRapidoEnabled = pr.appRapidoEnabled()
+                svc.cachedUberEnabled = pr.appUberEnabled()
+                svc.cachedOlaEnabled = pr.appOlaEnabled()
+            }
+        }
+        fun setOnTripState(active: Boolean, appName: String = "") {
+            instance?.let { svc ->
+                RulesPrefs.create(svc).setOnTripActive(active, appName)
+                svc.perAppProcessing.clear()
+            }
+        }
         @Volatile
         private var instance: BookingAccessibilityService? = null
 
@@ -52,13 +68,14 @@ class BookingAccessibilityService : AccessibilityService() {
         )
     }
 
-    @Volatile private var cachedRapidoEnabled = true
-    @Volatile private var cachedUberEnabled = true
-    @Volatile private var cachedOlaEnabled = true
-    @Volatile private var lastAppCacheSyncMs = 0L
+    @Volatile internal var cachedRapidoEnabled = true
+    @Volatile internal var cachedUberEnabled = true
+    @Volatile internal var cachedOlaEnabled = true
+    @Volatile internal var lastAppCacheSyncMs = 0L
+    internal val perAppProcessing = java.util.concurrent.ConcurrentHashMap<String, Long>()
     private fun isAppEnabledCached(appName: String): Boolean {
         val now = System.currentTimeMillis()
-        if (now - lastAppCacheSyncMs > 1000L) {
+        if (lastAppCacheSyncMs == 0L || now - lastAppCacheSyncMs > 1000L) {
             lastAppCacheSyncMs = now
             val pr = RulesPrefs.create(this)
             cachedRapidoEnabled = pr.appRapidoEnabled()
@@ -156,7 +173,12 @@ class BookingAccessibilityService : AccessibilityService() {
             }
 
             if (prefs.serviceMode().equals("MONITOR", true) || prefs.monitorMode()) {
-                evaluateMonitorActivatePlanAndLog(booking, root, t0)
+                if (booking.appName.equals("Rapido", ignoreCase = true)) {
+                    evaluateMonitorActivatePlanAndLog(booking, root, t0)
+                } else {
+                    val msStr = String.format(java.util.Locale.US, "%.2fms", (System.nanoTime() - t0) / 1_000_000.0)
+                    saveLog(booking, false, "Monitored match ($msStr)")
+                }
                 return
             }
 
@@ -175,6 +197,15 @@ class BookingAccessibilityService : AccessibilityService() {
                     Thread.onSpinWait()
                 }
             }
+            if (prefs.isOnTripActive()) {
+                saveLog(booking, false, "On Trip")
+                return
+            }
+            val appKey = booking.appName.lowercase(Locale.US)
+            val nowMs = System.currentTimeMillis()
+            val prevMs = perAppProcessing[appKey] ?: 0L
+            if (nowMs - prevMs < 400L) return
+            perAppProcessing[appKey] = nowMs
             val clicked = findAndClickRecursive(root, ACCEPT_PATTERN)
             val confirmed = clicked && verifyRideConfirmedAfterClick(booking)
             val ms = String.format(Locale.US, "%.2f", (System.nanoTime() - t0) / 1_000_000.0)
@@ -206,6 +237,7 @@ class BookingAccessibilityService : AccessibilityService() {
                     }
                     tts?.speak(speechText, TextToSpeech.QUEUE_FLUSH, null, "ride_ok")
                 }
+                prefs.setOnTripActive(true, booking.appName)
                 if (prefs.goToAutoOff() && prefs.goToEnabled()) prefs.setGoToEnabled(false)
                 val okLabel = "Accept (${ms}ms)"
                 saveLog(booking, true, okLabel)
@@ -219,22 +251,35 @@ class BookingAccessibilityService : AccessibilityService() {
     }
 
     private fun verifyRideConfirmedAfterClick(booking: ParsedBooking): Boolean {
-        val failMarkers = listOf("no longer available", "missed", "expired", "too late", "already taken", "cancelled")
-        val confirmMarkers = listOf("navigate to pickup", "arriving", "pickup in", "otp", "start ride", "trip started", "accepted")
-        var stillHasAcceptButton = false
-        for (attempt in 0..2) {
-            try { Thread.sleep(60L) } catch (_: InterruptedException) { }
-            val active = rootInActiveWindow
-            if (active == null) return true
+        val failMarkers = listOf(
+            "no longer available", "not available", "missed", "ride missed",
+            "expired", "too late", "already taken", "cancelled", "canceled",
+            "declined", "failed", "unable to accept"
+        )
+        val loadingMarkers = listOf(
+            "loading", "confirming", "verifying", "matching", "please wait", "processing"
+        )
+        val confirmMarkers = listOf(
+            "navigate to pickup", "arriving", "pickup in", "otp",
+            "start ride", "trip started", "ride accepted", "accepted"
+        )
+
+        for (attempt in 0..7) {
+            try { Thread.sleep(180L) } catch (_: InterruptedException) { }
+            val active = try { rootInActiveWindow } catch (_: Throwable) { null } ?: continue
             val texts = mutableListOf<String>()
-            collectNodeTexts(active, texts)
-            val joined = texts.joinToString(" ").lowercase()
+            try {
+                collectNodeTexts(active, texts)
+            } catch (_: Throwable) {
+                continue
+            }
+            if (texts.isEmpty()) continue
+            val joined = texts.joinToString(" ").lowercase(Locale.US)
             if (failMarkers.any { joined.contains(it) }) return false
             if (confirmMarkers.any { joined.contains(it) }) return true
-            stillHasAcceptButton = texts.any { ACCEPT_PATTERN.matches(it.trim()) }
-            if (!stillHasAcceptButton) return true
+            if (loadingMarkers.any { joined.contains(it) }) continue
         }
-        return !stillHasAcceptButton
+        return false
     }
 
     private fun collectNodeTexts(node: AccessibilityNodeInfo?, out: MutableList<String>) {
