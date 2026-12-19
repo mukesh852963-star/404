@@ -1,7 +1,7 @@
 {
-  "latestVersionCode": 41,
-  "latestVersionName": "1.41",
+  "versionCode": 41,
+  "versionName": "1.41",
   "releaseTimestampMs": 1797667218175,
   "apkUrl": "https://github.com/mukesh852963-star/404/releases/latest/download/app-debug.apk",
-  "releaseNotes": "Version 1.40: Anti double-read TTS and verified Accept vs Miss logging."
+  "releaseNotes": "Version 1.41: Per-app toggles, Uber match flow, Rapido 18+ guard, Ola fix."
 }
