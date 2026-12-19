@@ -20,7 +20,7 @@ data class ParsedBooking(
 
 class BookingParser {
     companion object {
-        private val UBER_ACCEPT = listOf("match", "accept", "accept ride", "confirm", "book", "radar")
+        private val UBER_ACCEPT = listOf("match", "accept", "accept ride", "confirm")
         private val RAPIDO_ACCEPT = listOf("accept", "accept ride", "confirm", "take ride")
         private val OLA_ACCEPT = listOf("accept", "accept ride", "confirm", "confirm booking", "accept booking")
         private val IGNORE_BUTTONS = listOf("go online", "offline", "on duty", "off duty")
@@ -154,12 +154,19 @@ class BookingParser {
         }
         val allKm = if (bracketKm.isNotEmpty()) bracketKm else extractAllDistancesKm(lines)
         val (pickupKm, tripKm) = resolvePickupAndTripKm(lines, allKm)
-        val hasUberCardSignal = lines.any { l ->
-            val low = l.lowercase()
-            low.contains("match") || low.contains("pickup") || low.contains("drop") ||
-                low.contains("min") || low.contains("km") || low.contains("₹")
+        val lowerJoined = joined.lowercase()
+        val isUberHomeScreen = listOf(
+            "you're online", "safety toolkit", "unable to go offline",
+            "see driving time", "search for places", "waybill"
+        ).any { lowerJoined.contains(it) }
+        val hasRealAccept = lines.any {
+            val l = it.trim().lowercase()
+            l == "match" || l == "accept" || l == "accept ride" || l == "confirm"
         }
-        if (totalFare == null && pickupKm == 0.0 && tripKm == 0.0 && !hasUberCardSignal) return null
+        if (isUberHomeScreen && !hasRealAccept) return null
+        val hasRideMetric = (totalFare != null && totalFare > 0.0) || pickupKm > 0.0 || tripKm > 0.0
+        if (!hasRideMetric && !hasRealAccept) return null
+        if (totalFare == null && pickupKm == 0.0 && tripKm == 0.0) return null
 
         val uberNoise = setOf(
             "auto", "uberx", "ubergo", "premier", "moto", "cash payment", "online payment",
