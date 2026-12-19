@@ -144,6 +144,9 @@ class BookingAccessibilityService : AccessibilityService() {
             windows?.forEach { w ->
                 val r = w.root ?: return@forEach
                 val wp = r.packageName?.toString()?.lowercase() ?: ""
+                    if ((wp.contains("rapido") && !isAppEnabledCached("rapido")) ||
+                        (wp.contains("uber") && !isAppEnabledCached("uber")) ||
+                        (wp.contains("ola") && !isAppEnabledCached("ola"))) return@forEach
                 if (wp != packageName.lowercase() && (wp in BOOKING_PACKAGES || wp.contains("rapido") || wp.contains("uber") || wp.contains("ola") || wp == "android" || wp.contains("systemui"))) {
                     candidateRoots.add(r)
                 }
@@ -151,6 +154,9 @@ class BookingAccessibilityService : AccessibilityService() {
         } catch (_: Throwable) { }
         rootInActiveWindow?.let { r ->
             val wp = r.packageName?.toString()?.lowercase() ?: ""
+                    if ((wp.contains("rapido") && !isAppEnabledCached("rapido")) ||
+                        (wp.contains("uber") && !isAppEnabledCached("uber")) ||
+                        (wp.contains("ola") && !isAppEnabledCached("ola"))) return@forEach
             if (wp != packageName.lowercase() && (wp in BOOKING_PACKAGES || wp.contains("rapido") || wp.contains("uber") || wp.contains("ola") || wp == "android" || wp.contains("systemui"))) {
                 if (candidateRoots.none { it == r }) candidateRoots.add(r)
             }
