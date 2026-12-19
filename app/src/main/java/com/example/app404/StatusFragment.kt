@@ -154,6 +154,40 @@ class StatusFragment : Fragment() {
         if (toggleParent != null && toggleIdx >= 0) {
             toggleParent.addView(modeContainer, toggleIdx)
             toggleParent.addView(btnReleaseUpdate, toggleIdx + 2)
+            val appRow = android.widget.LinearLayout(ctx).apply {
+                tag = "app_checkbox_row"
+                orientation = android.widget.LinearLayout.HORIZONTAL
+                gravity = android.view.Gravity.CENTER_VERTICAL
+                setPadding(4, 14, 4, 2)
+            }
+            val prefsCb = RulesPrefs.create(ctx)
+            fun mkBox(label: String, checked: Boolean) = android.widget.CheckBox(ctx).apply {
+                text = label; isChecked = checked
+                setTextColor(android.graphics.Color.WHITE); textSize = 12.5f
+                minHeight = 0; minimumHeight = 0; setPadding(2, 2, 12, 2)
+            }
+            val cbRapido = mkBox("Rapido", prefsCb.appRapidoEnabled())
+            val cbUber = mkBox("Uber", prefsCb.appUberEnabled())
+            val cbOla = mkBox("Ola", prefsCb.appOlaEnabled())
+            var guarding = false
+            fun wire(box: android.widget.CheckBox, setter: (Boolean) -> Unit) {
+                box.setOnCheckedChangeListener { _, checked ->
+                    if (guarding) return@setOnCheckedChangeListener
+                    if (!checked && !cbRapido.isChecked && !cbUber.isChecked && !cbOla.isChecked) {
+                        guarding = true; box.isChecked = true; guarding = false
+                        setter(true)
+                        android.widget.Toast.makeText(ctx, "1 ऐप ज़रूरी • 1 app required", android.widget.Toast.LENGTH_SHORT).show()
+                        return@setOnCheckedChangeListener
+                    }
+                    setter(checked)
+                }
+            }
+            wire(cbRapido) { prefsCb.setAppRapidoEnabled(it) }
+            wire(cbUber) { prefsCb.setAppUberEnabled(it) }
+            wire(cbOla) { prefsCb.setAppOlaEnabled(it) }
+            appRow.addView(cbRapido); appRow.addView(cbUber); appRow.addView(cbOla)
+            val btnIdx = toggleParent.indexOfChild(binding.btnToggleEngine)
+            if (btnIdx >= 0) toggleParent.addView(appRow, btnIdx + 1)
         }
 
         fun refreshReleaseUpdateButton() {

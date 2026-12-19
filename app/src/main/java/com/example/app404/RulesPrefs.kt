@@ -121,5 +121,11 @@ class RulesPrefs(context: Context) {
     fun setAcceptWhileScreenOff(v: Boolean) = setAcceptScreenOff(v)
     fun monitorMode(): Boolean = sp.getBoolean("monitor_mode", false)
     fun setMonitorMode(v: Boolean) = sp.edit().putBoolean("monitor_mode", v).apply()
+    fun appRapidoEnabled(): Boolean = sp.getBoolean("app_rapido_enabled", true)
+    fun setAppRapidoEnabled(v: Boolean) = sp.edit().putBoolean("app_rapido_enabled", v).apply()
+    fun appUberEnabled(): Boolean = sp.getBoolean("app_uber_enabled", true)
+    fun setAppUberEnabled(v: Boolean) = sp.edit().putBoolean("app_uber_enabled", v).apply()
+    fun appOlaEnabled(): Boolean = sp.getBoolean("app_ola_enabled", true)
+    fun setAppOlaEnabled(v: Boolean) = sp.edit().putBoolean("app_ola_enabled", v).apply()
 
 }

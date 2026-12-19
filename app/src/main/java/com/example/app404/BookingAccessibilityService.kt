@@ -47,11 +47,28 @@ class BookingAccessibilityService : AccessibilityService() {
         )
 
         private val ACCEPT_PATTERN = Regex(
-            "^(accept|accept ride|confirm|confirm ride|take ride|start ride|accept booking)$",
+            "^(accept|accept ride|confirm|confirm ride|take ride|start ride|accept booking|match)$",
             RegexOption.IGNORE_CASE
         )
     }
 
+    @Volatile private var cachedRapidoEnabled = true
+    @Volatile private var cachedUberEnabled = true
+    @Volatile private var cachedOlaEnabled = true
+    @Volatile private var lastAppCacheSyncMs = 0L
+    private fun isAppEnabledCached(appName: String): Boolean {
+        val now = System.currentTimeMillis()
+        if (now - lastAppCacheSyncMs > 1000L) {
+            lastAppCacheSyncMs = now
+            val pr = RulesPrefs.create(this)
+            cachedRapidoEnabled = pr.appRapidoEnabled()
+            cachedUberEnabled = pr.appUberEnabled()
+            cachedOlaEnabled = pr.appOlaEnabled()
+        }
+        return when (appName.lowercase()) {
+            "rapido" -> cachedRapidoEnabled; "uber" -> cachedUberEnabled; "ola" -> cachedOlaEnabled; else -> true
+        }
+    }
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val prefs by lazy { RulesPrefs.create(this) }
     private val parser by lazy { BookingParser() }
@@ -143,7 +160,8 @@ class BookingAccessibilityService : AccessibilityService() {
                 return
             }
 
-            val activateFlowActive = isEighteenPerKmToggleEnabled()
+            val isRapidoBooking = booking.packageName.lowercase().contains("rapido") && isAppEnabledCached("rapido")
+            val activateFlowActive = isRapidoBooking && isEighteenPerKmToggleEnabled()
             if (activateFlowActive) {
                 if (!enforceActivatePlanAfterRules(booking, root, t0, false)) {
                     return
@@ -407,9 +425,9 @@ class BookingAccessibilityService : AccessibilityService() {
     private fun acceptForApp(appName: String, root: AccessibilityNodeInfo, buttonLabel: String?) {
         if (prefs.monitorMode()) return
         when (appName.lowercase()) {
-            "uber" -> acceptUber(root, buttonLabel)
-            "rapido" -> acceptRapido(root, buttonLabel)
-            "ola" -> acceptOla(root, buttonLabel)
+            "uber" -> if (isAppEnabledCached("uber")) acceptUber(root, buttonLabel)
+            "rapido" -> if (isAppEnabledCached("rapido")) acceptRapido(root, buttonLabel)
+            "ola" -> if (isAppEnabledCached("ola")) { acceptOla(root, buttonLabel); retryOlaDelayedAcceptIfNeeded(root) }
             else -> performHumanThumbTap(root, buttonLabel, delayRangeMs = 200L..380L)
         }
     }
@@ -711,3 +729,13 @@ class BookingAccessibilityService : AccessibilityService() {
         saveLog(booking, false, "Monitored match: Activate plan clicked ($msStr)")
     }
 }
+
+    private fun retryOlaDelayedAcceptIfNeeded(root: AccessibilityNodeInfo) {
+        val deadline = System.currentTimeMillis() + 2600L
+        while (System.currentTimeMillis() < deadline) {
+            try { Thread.sleep(300L) } catch (_: InterruptedException) { return }
+            val active = rootInActiveWindow ?: return
+            if (!(active.packageName?.toString()?.lowercase() ?: "").contains("ola")) return
+            if (findAndClickRecursive(active, ACCEPT_PATTERN)) return
+        }
+    }
