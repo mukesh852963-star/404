@@ -1,7 +1,7 @@
 {
-  "latestVersionCode": 41,
-  "latestVersionName": "1.41",
+  "latestVersionCode": 42,
+  "latestVersionName": "1.42",
   "releaseTimestampMs": 1797667218175,
-  "apkUrl": "https://github.com/mukesh852963-star/404/releases/latest/download/app-debug.apk",
-  "releaseNotes": "Version 1.41: Per-app toggles, Uber match flow, Rapido 18+ guard, Ola fix."
+  "apkUrl": "https://github.com/mukesh852963-star/404/releases/download/v1.42/app-debug.apk",
+  "releaseNotes": "Version 1.42: Clean release sync, per-app toggles, Uber match flow, Rapido 18+ guard, Ola fix."
 }
