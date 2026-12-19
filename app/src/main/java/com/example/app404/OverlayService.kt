@@ -44,7 +44,26 @@ class OverlayService : Service() {
         }
     }
 
-        private fun applyBubbleStyle(view: android.widget.TextView?, label: String, fillHex: String, strokeHex: String, textHex: String = "#FFFFFF") {
+        private fun applyCompactPill(target: View?, fillHex: String, strokeHex: String, textView: TextView? = null) {
+        val v = target ?: return
+        val d = resources.displayMetrics.density
+        val padH = (8f * d).toInt().coerceAtLeast(12)
+        val padV = (3f * d).toInt().coerceAtLeast(6)
+        v.setPadding(padH, padV, padH, padV)
+        textView?.setPadding(0, 0, 0, 0)
+        v.minimumWidth = 0
+        v.minimumHeight = 0
+        textView?.minWidth = 0
+        textView?.minHeight = 0
+        v.background = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = 999f * d
+            setColor(Color.parseColor(fillHex))
+            setStroke((1.5f * d).toInt().coerceAtLeast(1), Color.parseColor(strokeHex))
+        }
+    }
+
+    private fun applyBubbleStyle(view: android.widget.TextView?, label: String, fillHex: String, strokeHex: String, textHex: String = "#FFFFFF") {
         val tv = view ?: return
         tv.text = label
         tv.setTextColor(Color.parseColor(textHex))
@@ -126,12 +145,14 @@ class OverlayService : Service() {
                     val dm = resources.displayMetrics
                     val sw = dm.widthPixels
                     val sh = dm.heightPixels
-                    val vw = if (view.width > 0) view.width else (56 * dm.density).toInt()
-                    val vh = if (view.height > 0) view.height else (56 * dm.density).toInt()
-                    val minX = (sw * 0.02f).toInt()
-                    val maxX = (sw - vw - (sw * 0.02f).toInt()).coerceAtLeast(minX)
-                    val minY = (sh * 0.05f).toInt()
-                    val maxY = (sh - vh - (sh * 0.05f).toInt()).coerceAtLeast(minY)
+                    val vw = if (view.width > 0) view.width else (44 * dm.density).toInt()
+                    val vh = if (view.height > 0) view.height else (28 * dm.density).toInt()
+                    val marginX = (sw * 0.035f).toInt()
+                    val marginY = (sh * 0.06f).toInt()
+                    val minX = marginX
+                    val maxX = (sw - vw - marginX).coerceAtLeast(minX)
+                    val minY = marginY
+                    val maxY = (sh - vh - marginY).coerceAtLeast(minY)
                     params.x = (initialX + (event.rawX - initialTouchX).toInt()).coerceIn(minX, maxX)
                     params.y = (initialY + (event.rawY - initialTouchY).toInt()).coerceIn(minY, maxY)
                     try {
@@ -140,10 +161,21 @@ class OverlayService : Service() {
                     true
                 }
                 MotionEvent.ACTION_UP -> {
+                    val dm = resources.displayMetrics
+                    val sh = dm.heightPixels
                     val dx = abs(event.rawX - initialTouchX)
                     val dy = abs(event.rawY - initialTouchY)
                     val elapsed = System.currentTimeMillis() - downTime
-                    if (dx < 18f && dy < 18f && elapsed < 400L) {
+                    val draggedDownToDismiss = (event.rawY - initialTouchY) > (140f * dm.density) && params.y > (sh * 0.76f).toInt()
+                    if (draggedDownToDismiss) {
+                        try {
+                            overlayView?.let { windowManager?.removeViewImmediate(it) }
+                        } catch (_: Exception) {
+                            try { overlayView?.let { windowManager?.removeView(it) } } catch (_: Exception) { }
+                        }
+                        overlayView = null
+                        stopSelf()
+                    } else if (dx < 18f && dy < 18f && elapsed < 400L) {
                         handleBubbleTap()
                     }
                     true
@@ -219,7 +251,7 @@ class OverlayService : Service() {
         finishMenuVisible = false
         lockIcon?.visibility = View.GONE
         finishBtn?.visibility = View.GONE
-        bubbleWrap?.background = getDrawable(R.drawable.bg_floating_circle)
+        applyCompactPill(bubbleWrap, "#161B22", "#30363D", tv)
 
         val permOk = isAccessibilityGranted()
         val engineOn = prefs.engineEnabled()

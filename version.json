@@ -1,7 +1,7 @@
 {
-  "latestVersionCode": 43,
-  "latestVersionName": "1.43",
+  "latestVersionCode": 45,
+  "latestVersionName": "1.45",
   "releaseTimestampMs": 1797667218175,
-  "apkUrl": "https://github.com/mukesh852963-star/404/releases/download/v1.43/app-debug.apk",
-  "releaseNotes": "Version 1.43: Added missing Ola driver/customer packages in Accessibility config & Manifest for card reading, logging, and accept."
+  "apkUrl": "https://github.com/mukesh852963-star/404/releases/download/v1.45/app-debug.apk",
+  "releaseNotes": "Version 1.45: In-app update sync, Uber bottom-sheet decimal fare/payment parsing, per-app signature/epoch isolation, and strict Accept/Miss verification."
 }

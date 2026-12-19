@@ -6,43 +6,48 @@
     android:gravity="center_horizontal"
     android:orientation="vertical">
 
-    <FrameLayout
+    <LinearLayout
         android:id="@+id/overlay_bubble_wrap"
-        android:layout_width="52dp"
-        android:layout_height="52dp"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
         android:background="@drawable/bg_floating_circle"
-        android:elevation="8dp">
+        android:elevation="6dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingHorizontal="8dp"
+        android:paddingVertical="3dp">
 
         <ImageView
             android:id="@+id/iv_overlay_lock_icon"
-            android:layout_width="16dp"
-            android:layout_height="16dp"
-            android:layout_gravity="top|end"
+            android:layout_width="12dp"
+            android:layout_height="12dp"
+            android:layout_marginEnd="3dp"
+            android:contentDescription="On Trip Lock"
             android:src="@android:drawable/ic_lock_lock"
-            android:visibility="gone"
-            android:contentDescription="On Trip Lock" />
+            android:visibility="gone" />
 
         <TextView
             android:id="@+id/tv_overlay_state"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
             android:clickable="false"
             android:focusable="false"
-            android:gravity="center"
+            android:includeFontPadding="false"
+            android:singleLine="true"
             android:text="OFF"
             android:textColor="#D97706"
             android:textSize="11sp"
             android:textStyle="bold" />
-    </FrameLayout>
+    </LinearLayout>
 
     <TextView
         android:id="@+id/btn_finish_trip_overlay"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginTop="6dp"
+        android:layout_marginTop="4dp"
         android:background="#B91C1C"
-        android:paddingHorizontal="10dp"
-        android:paddingVertical="6dp"
+        android:paddingHorizontal="8dp"
+        android:paddingVertical="4dp"
         android:text="Finish Trip"
         android:textColor="#FFFFFF"
         android:textSize="11sp"

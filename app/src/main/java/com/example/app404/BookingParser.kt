@@ -44,7 +44,17 @@ class BookingParser {
 
         val joined = lines.joinToString(" | ")
         val fullCard = lines.joinToString("\n")
-        val (totalFare, extraAmt) = extractFareBreakdown(lines)
+        var (totalFare, extraAmt) = extractFareBreakdown(lines)
+        if (totalFare == null) {
+            val decFareRegex = Regex("""₹\s*([0-9]+(?:\.[0-9]{1,2})?)""")
+            for (l in lines) {
+                val m = decFareRegex.find(l)
+                if (m != null) {
+                    totalFare = m.groupValues[1].toDoubleOrNull()
+                    if (totalFare != null) break
+                }
+            }
+        }
         val allKm = extractAllDistancesKm(lines)
         val (pickupKm, tripKm) = resolvePickupAndTripKm(lines, allKm)
         if (totalFare == null && pickupKm == 0.0 && tripKm == 0.0) return null
@@ -116,11 +126,21 @@ class BookingParser {
                 val low = l.lowercase()
                 low.contains("uber") || low.contains("match") || low.contains("exclusive") || low.contains("request")
             }
-            if (hasUberHint) "UberCard" else return null
+            if (hasUberHint || lines.any { it.trim().equals("Match", ignoreCase = true) }) "Match" else return null
         }
         val joined = lines.joinToString(" | ")
         val fullCard = lines.joinToString("\n")
-        val (totalFare, extraAmt) = extractFareBreakdown(lines)
+        var (totalFare, extraAmt) = extractFareBreakdown(lines)
+        if (totalFare == null) {
+            val decFareRegex = Regex("""₹\s*([0-9]+(?:\.[0-9]{1,2})?)""")
+            for (l in lines) {
+                val m = decFareRegex.find(l)
+                if (m != null) {
+                    totalFare = m.groupValues[1].toDoubleOrNull()
+                    if (totalFare != null) break
+                }
+            }
+        }
 
         val bracketKm = mutableListOf<Double>()
         val uberDistRegex = Regex("""\(\s*([0-9]+(?:\.[0-9]+)?)\s*(km|m)\s*\)""", RegexOption.IGNORE_CASE)

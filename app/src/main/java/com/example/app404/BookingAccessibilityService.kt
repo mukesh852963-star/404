@@ -94,9 +94,16 @@ class BookingAccessibilityService : AccessibilityService() {
 
     private var tts: TextToSpeech? = null
     private var wakeLock: PowerManager.WakeLock? = null
-    private var lastSignature = ""
-    private var lastSignatureTime = 0L
-    private val isProcessingRide = AtomicBoolean(false)
+    // V145_PER_APP_ISOLATION
+    private data class AppEpochState(
+        var lastSig: String = "",
+        var lastSigTime: Long = 0L,
+        var epoch: Long = 0L,
+        val busy: AtomicBoolean = AtomicBoolean(false)
+    )
+    private val appStates = java.util.concurrent.ConcurrentHashMap<String, AppEpochState>()
+    private fun appStateFor(appName: String): AppEpochState =
+        appStates.computeIfAbsent(appName.lowercase()) { AppEpochState() }
     private var lastSpokenSig = ""
     private var lastSpokenTime = 0L
 
@@ -157,13 +164,17 @@ class BookingAccessibilityService : AccessibilityService() {
         val booking = parsedBooking ?: return
         val t0 = System.nanoTime()
         
-        val sig = "${booking.appName}_${booking.fare}_${booking.pickupKm}_${booking.tripKm}_${booking.pickupText}_${booking.dropText}_${booking.dropPickup}"
+        val appKey = booking.appName.lowercase()
+        val st = appStateFor(appKey)
+        val sig = "${appKey}_${booking.fare}_${booking.pickupKm}_${booking.tripKm}_${booking.pickupText}_${booking.dropText}_${booking.dropPickup}"
         val now = System.currentTimeMillis()
-        if (sig == lastSignature && (now - lastSignatureTime) < 8000L) return
-        if (!isProcessingRide.compareAndSet(false, true)) return
+        if (sig == st.lastSig && (now - st.lastSigTime) < 8000L) return
+        if (!st.busy.compareAndSet(false, true)) return
+        st.epoch += 1L
+        val activeEpoch = st.epoch
         try {
-            lastSignature = sig
-            lastSignatureTime = now
+            st.lastSig = sig
+            st.lastSigTime = now
 
             val rejectReason = ruleEngine.evaluate(booking)
             if (rejectReason != null) {
@@ -246,7 +257,7 @@ class BookingAccessibilityService : AccessibilityService() {
                 saveLog(booking, false, failLabel)
             }
         } finally {
-            isProcessingRide.set(false)
+            st.busy.set(false)
         }
     }
 
@@ -260,11 +271,11 @@ class BookingAccessibilityService : AccessibilityService() {
             "loading", "confirming", "verifying", "matching", "please wait", "processing"
         )
         val confirmMarkers = listOf(
-            "navigate to pickup", "arriving", "pickup in", "otp",
-            "start ride", "trip started", "ride accepted", "accepted"
+            "navigate to pickup", "pickup in", "enter otp", "otp",
+            "start ride", "trip started", "ride accepted", "drop off"
         )
 
-        for (attempt in 0..7) {
+        for (attempt in 0..10) {
             try { Thread.sleep(180L) } catch (_: InterruptedException) { }
             val active = try { rootInActiveWindow } catch (_: Throwable) { null } ?: continue
             val texts = mutableListOf<String>()
