@@ -154,7 +154,12 @@ class BookingParser {
         }
         val allKm = if (bracketKm.isNotEmpty()) bracketKm else extractAllDistancesKm(lines)
         val (pickupKm, tripKm) = resolvePickupAndTripKm(lines, allKm)
-        if (totalFare == null && pickupKm == 0.0 && tripKm == 0.0) return null
+        val hasUberCardSignal = lines.any { l ->
+            val low = l.lowercase()
+            low.contains("match") || low.contains("pickup") || low.contains("drop") ||
+                low.contains("min") || low.contains("km") || low.contains("₹")
+        }
+        if (totalFare == null && pickupKm == 0.0 && tripKm == 0.0 && !hasUberCardSignal) return null
 
         val uberNoise = setOf(
             "auto", "uberx", "ubergo", "premier", "moto", "cash payment", "online payment",
@@ -306,9 +311,10 @@ class BookingParser {
         val own = (node.text?.toString() ?: node.contentDescription?.toString() ?: "").trim()
         if (own.isNotEmpty()) {
             val lower = own.lowercase()
-            if (IGNORE_BUTTONS.none { lower.contains(it) } &&
-                targets.any { lower == it || lower.startsWith("$it ") || lower.endsWith(" $it") }
-            ) {
+            val isUberMatchBtn = lower.contains("match") && !lower.contains("no match") && !lower.contains("mismatch")
+            if (isUberMatchBtn || (IGNORE_BUTTONS.none { lower.contains(it) } &&
+                targets.any { lower == it || lower.contains(it) }
+            )) {
                 return own
             }
         }

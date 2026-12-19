@@ -121,6 +121,12 @@ class BookingAccessibilityService : AccessibilityService() {
             val pm = getSystemService(POWER_SERVICE) as PowerManager
             wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "App404::RideAcceptWakeLock")
             if (prefs.acceptWhileScreenOff() && wakeLock?.isHeld == false) wakeLock?.acquire(43200000L)
+            serviceInfo?.let { info ->
+                info.flags = info.flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS or AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS
+                val pkgs = (info.packageNames?.toSet().orEmpty() + BOOKING_PACKAGES).toTypedArray()
+                info.packageNames = pkgs
+                this.serviceInfo = info
+            }
         } catch (_: Throwable) { }
     }
 
