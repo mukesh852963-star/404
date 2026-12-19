@@ -1,7 +1,7 @@
 {
-  "latestVersionCode": 52,
-  "latestVersionName": "1.52",
+  "latestVersionCode": 53,
+  "latestVersionName": "1.53",
   "releaseTimestampMs": 1797667218175,
-  "apkUrl": "https://github.com/mukesh852963-star/404/releases/download/v1.52/app-debug.apk",
-  "releaseNotes": "Version 1.52: Top-right HH:mm:ss log timestamp, XML ViewBinding fix, and stricter Uber home/Drive Pass/Earnings filter."
+  "apkUrl": "https://github.com/mukesh852963-star/404/releases/download/v1.53/app-debug.apk",
+  "releaseNotes": "Version 1.53: Fix Uber ride/parcel card drop when home screen text shares the accessibility tree; keep pure home screens blocked."
 }

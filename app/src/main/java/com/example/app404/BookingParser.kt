@@ -156,26 +156,27 @@ class BookingParser {
         val (pickupKm, tripKm) = resolvePickupAndTripKm(lines, allKm)
         val lowerJoined = joined.lowercase()
         val hasExplicitCardSignal = listOf(
-            "pickup", "drop", "parcel", "package", "delivery", "connect", "accept ride", "confirm"
-        ).any { lowerJoined.contains(it) }
+            "pickup", "drop", "parcel", "package", "delivery", "connect",
+            "accept ride", "confirm", "exclusive", "min away", "mins away", "ride request", "trip request"
+        ).any { lowerJoined.contains(it) } || bracketKm.isNotEmpty()
         val hasTripOrParcelSignal = (pickupKm > 0.0 || tripKm > 0.0 || hasExplicitCardSignal)
-        val isUberHomeScreen = (listOf(
-            "you're online", "safety toolkit", "unable to go offline",
-            "see driving time", "search for places", "waybill",
-            "drive pass", "expires ", "opportunities", "discover", "inbox", "menu", "earnings"
-        ).any { lowerJoined.contains(it) } && !hasExplicitCardSignal)
         val hasRealAccept = lines.any {
             val l = it.trim().lowercase()
             l == "match" || l.startsWith("match ") ||
                 l == "accept" || l.startsWith("accept ") ||
-                l == "accept ride" || l == "confirm"
+                l == "accept ride" || l == "confirm" ||
+                l.contains("accept") && l.length <= 20
         }
+        val hasHomeNoiseOnly = listOf(
+            "you're online", "safety toolkit", "unable to go offline",
+            "see driving time", "search for places", "waybill",
+            "drive pass", "expires ", "opportunities", "discover", "inbox", "menu", "earnings"
+        ).any { lowerJoined.contains(it) }
+        val isUberHomeScreen = hasHomeNoiseOnly && !hasRealAccept && !hasExplicitCardSignal && pickupKm <= 0.0 && tripKm <= 0.0
+        if (isUberHomeScreen) return null
         val hasRideMetric = (totalFare != null && totalFare > 0.0) || pickupKm > 0.0 || tripKm > 0.0
-        if (isUberHomeScreen && !hasRealAccept) return null
-        val hasUberParcelOrRide = hasRideMetric || (
-            totalFare != null && totalFare > 0.0 && hasTripOrParcelSignal
-        )
-        if (!hasUberParcelOrRide && !hasRealAccept) return null
+        val hasUberParcelOrRide = hasRideMetric || hasTripOrParcelSignal || hasRealAccept
+        if (!hasUberParcelOrRide) return null
 
         val uberNoise = setOf(
             "auto", "uberx", "ubergo", "premier", "moto", "cash payment", "online payment",
