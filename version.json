@@ -1,7 +1,7 @@
 {
-  "latestVersionCode": 51,
-  "latestVersionName": "1.51",
+  "latestVersionCode": 52,
+  "latestVersionName": "1.52",
   "releaseTimestampMs": 1797667218175,
-  "apkUrl": "https://github.com/mukesh852963-star/404/releases/download/v1.51/app-debug.apk",
-  "releaseNotes": "Version 1.51: Uber ride/parcel mini-window filter, block Drive Pass/Inbox/Menu noise, and HH:mm:ss log timestamps."
+  "apkUrl": "https://github.com/mukesh852963-star/404/releases/download/v1.52/app-debug.apk",
+  "releaseNotes": "Version 1.52: Top-right HH:mm:ss log timestamp, XML ViewBinding fix, and stricter Uber home/Drive Pass/Earnings filter."
 }

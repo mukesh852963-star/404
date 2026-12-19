@@ -70,8 +70,9 @@ class BookingLogAdapter : RecyclerView.Adapter<BookingLogAdapter.ViewHolder>() {
                 }
             )
             val tsMs = if (entity.timestamp < 10_000_000_000L) entity.timestamp * 1000L else entity.timestamp
-              val timeStr = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date(tsMs))
-              binding.tvReason.text = "$timeStr  •  ${entity.reason}"
+            val timeStr = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date(tsMs))
+            binding.tvReason.text = entity.reason
+            runCatching { binding.tvTimestamp.text = timeStr }
         }
     }
 }

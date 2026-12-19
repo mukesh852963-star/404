@@ -155,14 +155,15 @@ class BookingParser {
         val allKm = if (bracketKm.isNotEmpty()) bracketKm else extractAllDistancesKm(lines)
         val (pickupKm, tripKm) = resolvePickupAndTripKm(lines, allKm)
         val lowerJoined = joined.lowercase()
-        val hasTripOrParcelSignal = listOf(
-            "pickup", "drop", "min", "km", "parcel", "package", "delivery", "connect", "match", "accept"
+        val hasExplicitCardSignal = listOf(
+            "pickup", "drop", "parcel", "package", "delivery", "connect", "accept ride", "confirm"
         ).any { lowerJoined.contains(it) }
+        val hasTripOrParcelSignal = (pickupKm > 0.0 || tripKm > 0.0 || hasExplicitCardSignal)
         val isUberHomeScreen = (listOf(
             "you're online", "safety toolkit", "unable to go offline",
             "see driving time", "search for places", "waybill",
-            "drive pass", "expires ", "opportunities", "discover", "inbox", "menu"
-        ).any { lowerJoined.contains(it) } || (lowerJoined.contains("earnings") && !hasTripOrParcelSignal))
+            "drive pass", "expires ", "opportunities", "discover", "inbox", "menu", "earnings"
+        ).any { lowerJoined.contains(it) } && !hasExplicitCardSignal)
         val hasRealAccept = lines.any {
             val l = it.trim().lowercase()
             l == "match" || l.startsWith("match ") ||
