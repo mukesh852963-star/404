@@ -144,8 +144,14 @@ class BookingParser {
             it == "match" || it.startsWith("match ") || it.contains("exclusive") ||
             it.contains("accept ride") || it.contains("delivery") || it.contains("package")
         }
-        val hasPositiveFareCue = Regex("""₹\s*([1-9][0-9]*(?:\.[0-9]{1,2})?)""").containsMatchIn(joinedLower)
-        if (hasDashboardNoise && !hasExplicitOfferCue && !hasPositiveFareCue) return null
+        val hasPositiveFareCue = Regex("""₹\s*[1-9][0-9,]*(?:\.[0-9]{1,2})?""").containsMatchIn(joinedLower)
+        val hasMiniCardCue = lowerLines.any {
+            it.contains("match") || it.contains("exclusive") || it.contains("accept") ||
+            it.contains("decline") || it.contains("pickup") || it.contains("drop") ||
+            it.contains("min away") || it.contains("mins away") ||
+            Regex("""\b[0-9]+(?:\.[0-9]+)?\s*(?:km|m)\b""").containsMatchIn(it)
+        }
+        if (hasDashboardNoise && !hasExplicitOfferCue && !hasPositiveFareCue && !hasMiniCardCue) return null
 
         var (totalFare, extraAmt) = extractFareBreakdown(lines)
         if (totalFare == null) {
