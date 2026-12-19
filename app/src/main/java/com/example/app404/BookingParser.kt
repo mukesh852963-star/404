@@ -20,7 +20,7 @@ data class ParsedBooking(
 
 class BookingParser {
     companion object {
-        private val UBER_ACCEPT = listOf("match", "accept", "accept ride", "confirm")
+        private val UBER_ACCEPT = listOf("match", "accept", "accept ride", "confirm", "book", "radar")
         private val RAPIDO_ACCEPT = listOf("accept", "accept ride", "confirm", "take ride")
         private val OLA_ACCEPT = listOf("accept", "accept ride", "confirm", "confirm booking", "accept booking")
         private val IGNORE_BUTTONS = listOf("go online", "offline", "on duty", "off duty")
@@ -126,7 +126,7 @@ class BookingParser {
                 val low = l.lowercase()
                 low.contains("uber") || low.contains("match") || low.contains("exclusive") || low.contains("request")
             }
-            if (hasUberHint || lines.any { it.trim().equals("Match", ignoreCase = true) }) "Match" else return null
+            if (hasUberHint || lines.any { it.trim().equals("Match", ignoreCase = true) || it.contains("₹") || it.contains("km", true) }) "Match" else return null
         }
         val joined = lines.joinToString(" | ")
         val fullCard = lines.joinToString("\n")

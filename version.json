@@ -1,7 +1,7 @@
 {
-  "latestVersionCode": 46,
-  "latestVersionName": "1.46",
+  "latestVersionCode": 47,
+  "latestVersionName": "1.47",
   "releaseTimestampMs": 1797667218175,
-  "apkUrl": "https://github.com/mukesh852963-star/404/releases/download/v1.46/app-debug.apk",
+  "apkUrl": "https://github.com/mukesh852963-star/404/releases/download/v1.47/app-debug.apk",
   "releaseNotes": "Version 1.45: In-app update sync, Uber bottom-sheet decimal fare/payment parsing, per-app signature/epoch isolation, and strict Accept/Miss verification."
 }
