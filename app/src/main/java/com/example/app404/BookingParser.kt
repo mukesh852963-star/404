@@ -132,6 +132,21 @@ class BookingParser {
         }
         val joined = lines.joinToString(" | ")
         val fullCard = lines.joinToString("\n")
+        val lowerLines = lines.map { it.trim().lowercase() }
+        val joinedLower = lowerLines.joinToString(" | ")
+        val homeDashboardMarkers = listOf(
+            "search for places", "safety toolkit", "trip radar",
+            "unable to go offline", "you're online", "waybill",
+            "see upcoming promotions", "see driving time", "phone battery remaining"
+        )
+        val hasDashboardNoise = homeDashboardMarkers.any { joinedLower.contains(it) }
+        val hasExplicitOfferCue = lowerLines.any {
+            it == "match" || it.startsWith("match ") || it.contains("exclusive") ||
+            it.contains("accept ride") || it.contains("delivery") || it.contains("package")
+        }
+        val hasPositiveFareCue = Regex("""₹\s*([1-9][0-9]*(?:\.[0-9]{1,2})?)""").containsMatchIn(joinedLower)
+        if (hasDashboardNoise && !hasExplicitOfferCue && !hasPositiveFareCue) return null
+
         var (totalFare, extraAmt) = extractFareBreakdown(lines)
         if (totalFare == null) {
             val decFareRegex = Regex("""₹\s*([0-9]+(?:\.[0-9]{1,2})?)""")
