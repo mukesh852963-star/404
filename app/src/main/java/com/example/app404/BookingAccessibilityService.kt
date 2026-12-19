@@ -427,7 +427,7 @@ class BookingAccessibilityService : AccessibilityService() {
         when (appName.lowercase()) {
             "uber" -> if (isAppEnabledCached("uber")) acceptUber(root, buttonLabel)
             "rapido" -> if (isAppEnabledCached("rapido")) acceptRapido(root, buttonLabel)
-            "ola" -> if (isAppEnabledCached("ola")) { acceptOla(root, buttonLabel); retryOlaDelayedAcceptIfNeeded(root) }
+            "ola" -> if (isAppEnabledCached("ola")) acceptOla(root, buttonLabel)
             else -> performHumanThumbTap(root, buttonLabel, delayRangeMs = 200L..380L)
         }
     }
@@ -730,12 +730,3 @@ class BookingAccessibilityService : AccessibilityService() {
     }
 }
 
-    private fun retryOlaDelayedAcceptIfNeeded(root: AccessibilityNodeInfo) {
-        val deadline = System.currentTimeMillis() + 2600L
-        while (System.currentTimeMillis() < deadline) {
-            try { Thread.sleep(300L) } catch (_: InterruptedException) { return }
-            val active = rootInActiveWindow ?: return
-            if (!(active.packageName?.toString()?.lowercase() ?: "").contains("ola")) return
-            if (findAndClickRecursive(active, ACCEPT_PATTERN)) return
-        }
-    }

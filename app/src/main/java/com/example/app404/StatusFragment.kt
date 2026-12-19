@@ -154,14 +154,14 @@ class StatusFragment : Fragment() {
         if (toggleParent != null && toggleIdx >= 0) {
             toggleParent.addView(modeContainer, toggleIdx)
             toggleParent.addView(btnReleaseUpdate, toggleIdx + 2)
-            val appRow = android.widget.LinearLayout(ctx).apply {
+            val appRow = android.widget.LinearLayout(requireContext()).apply {
                 tag = "app_checkbox_row"
                 orientation = android.widget.LinearLayout.HORIZONTAL
                 gravity = android.view.Gravity.CENTER_VERTICAL
                 setPadding(4, 14, 4, 2)
             }
-            val prefsCb = RulesPrefs.create(ctx)
-            fun mkBox(label: String, checked: Boolean) = android.widget.CheckBox(ctx).apply {
+            val prefsCb = RulesPrefs.create(requireContext())
+            fun mkBox(label: String, checked: Boolean) = android.widget.CheckBox(requireContext()).apply {
                 text = label; isChecked = checked
                 setTextColor(android.graphics.Color.WHITE); textSize = 12.5f
                 minHeight = 0; minimumHeight = 0; setPadding(2, 2, 12, 2)
@@ -176,7 +176,7 @@ class StatusFragment : Fragment() {
                     if (!checked && !cbRapido.isChecked && !cbUber.isChecked && !cbOla.isChecked) {
                         guarding = true; box.isChecked = true; guarding = false
                         setter(true)
-                        android.widget.Toast.makeText(ctx, "1 ऐप ज़रूरी • 1 app required", android.widget.Toast.LENGTH_SHORT).show()
+                        android.widget.Toast.makeText(requireContext(), "1 ऐप ज़रूरी • 1 app required", android.widget.Toast.LENGTH_SHORT).show()
                         return@setOnCheckedChangeListener
                     }
                     setter(checked)
