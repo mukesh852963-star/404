@@ -1,7 +1,7 @@
 {
-  "latestVersionCode": 58,
-  "latestVersionName": "1.58",
+  "latestVersionCode": 59,
+  "latestVersionName": "1.59",
   "releaseTimestampMs": 1797667218175,
-  "apkUrl": "https://github.com/mukesh852963-star/404/releases/download/v1.58/app-debug.apk",
-  "releaseNotes": "Version 1.58: Allow Uber mini-window cards with fare/km/accept/pickup/drop cues even when background dashboard text is present."
+  "apkUrl": "https://github.com/mukesh852963-star/404/releases/download/v1.59/app-debug.apk",
+  "releaseNotes": "Version 1.59: Restore safe matching and fallback in isAppEnabledCached so Rapido and Ola are not blocked by strict else->false."
 }
