@@ -1,7 +1,7 @@
 {
-  "latestVersionCode": 25,
-  "latestVersionName": "1.25",
-  "releaseTimestampMs": 1797440134714,
+  "latestVersionCode": 40,
+  "latestVersionName": "1.40",
+  "releaseTimestampMs": 1797667218175,
   "apkUrl": "https://github.com/mukesh852963-star/404/releases/latest/download/app-debug.apk",
-  "releaseNotes": "Version 1.25: Bypass Activate Plan at >= Rs 20/km."
+  "releaseNotes": "Version 1.40: Anti double-read TTS and verified Accept vs Miss logging."
 }
