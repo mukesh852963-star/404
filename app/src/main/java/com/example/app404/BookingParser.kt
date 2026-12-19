@@ -155,10 +155,14 @@ class BookingParser {
         val allKm = if (bracketKm.isNotEmpty()) bracketKm else extractAllDistancesKm(lines)
         val (pickupKm, tripKm) = resolvePickupAndTripKm(lines, allKm)
         val lowerJoined = joined.lowercase()
-        val isUberHomeScreen = listOf(
-            "you're online", "safety toolkit", "unable to go offline",
-            "see driving time", "search for places", "waybill"
+        val hasTripOrParcelSignal = listOf(
+            "pickup", "drop", "min", "km", "parcel", "package", "delivery", "connect", "match", "accept"
         ).any { lowerJoined.contains(it) }
+        val isUberHomeScreen = (listOf(
+            "you're online", "safety toolkit", "unable to go offline",
+            "see driving time", "search for places", "waybill",
+            "drive pass", "expires ", "opportunities", "discover", "inbox", "menu"
+        ).any { lowerJoined.contains(it) } || (lowerJoined.contains("earnings") && !hasTripOrParcelSignal))
         val hasRealAccept = lines.any {
             val l = it.trim().lowercase()
             l == "match" || l.startsWith("match ") ||
@@ -166,10 +170,11 @@ class BookingParser {
                 l == "accept ride" || l == "confirm"
         }
         val hasRideMetric = (totalFare != null && totalFare > 0.0) || pickupKm > 0.0 || tripKm > 0.0
-        // Only block Uber home screen when there is NO real fare (>0), NO distance (>0), and NO accept/match button
-        if (isUberHomeScreen && !hasRealAccept && !hasRideMetric) return null
-        // Never allow empty ₹0.00 / 0.0 km pseudo-cards
-        if (!hasRideMetric && !hasRealAccept) return null
+        if (isUberHomeScreen && !hasRealAccept) return null
+        val hasUberParcelOrRide = hasRideMetric || (
+            totalFare != null && totalFare > 0.0 && hasTripOrParcelSignal
+        )
+        if (!hasUberParcelOrRide && !hasRealAccept) return null
 
         val uberNoise = setOf(
             "auto", "uberx", "ubergo", "premier", "moto", "cash payment", "online payment",

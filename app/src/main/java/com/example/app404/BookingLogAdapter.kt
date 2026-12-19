@@ -6,6 +6,8 @@ import androidx.recyclerview.widget.RecyclerView
 import com.example.app404.databinding.ItemBookingLogBinding
 import java.util.ArrayList
 import java.util.List
+import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Locale
 
 class BookingLogAdapter : RecyclerView.Adapter<BookingLogAdapter.ViewHolder>() {
@@ -67,7 +69,9 @@ class BookingLogAdapter : RecyclerView.Adapter<BookingLogAdapter.ViewHolder>() {
                         itemView.context.resources.getColor(R.color.red_reject, null)
                 }
             )
-            binding.tvReason.text = entity.reason
+            val tsMs = if (entity.timestamp < 10_000_000_000L) entity.timestamp * 1000L else entity.timestamp
+              val timeStr = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date(tsMs))
+              binding.tvReason.text = "$timeStr  •  ${entity.reason}"
         }
     }
 }
