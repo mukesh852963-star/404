@@ -1,7 +1,7 @@
 {
-  "latestVersionCode": 49,
-  "latestVersionName": "1.49",
+  "latestVersionCode": 50,
+  "latestVersionName": "1.50",
   "releaseTimestampMs": 1797667218175,
-  "apkUrl": "https://github.com/mukesh852963-star/404/releases/download/v1.49/app-debug.apk",
-  "releaseNotes": "Version 1.49: Fix mini-window Uber guard while keeping Home/Trip Radar blocked, sync Read/Log/Match/Accept."
+  "apkUrl": "https://github.com/mukesh852963-star/404/releases/download/v1.50/app-debug.apk",
+  "releaseNotes": "Version 1.50: Fix Uber mini-window guard to pass real cards while blocking ₹0.00 home screen noise."
 }

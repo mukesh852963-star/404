@@ -161,16 +161,15 @@ class BookingParser {
         ).any { lowerJoined.contains(it) }
         val hasRealAccept = lines.any {
             val l = it.trim().lowercase()
-            l == "match" || l == "accept" || l == "accept ride" || l == "confirm"
-        }
-        if (isUberHomeScreen && !hasRealAccept) return null
-        val hasUberCardText = lines.any { l ->
-            val low = l.lowercase()
-            low.contains("match") || low.contains("pickup") || low.contains("drop") ||
-                low.contains("min") || low.contains("km") || low.contains("₹")
+            l == "match" || l.startsWith("match ") ||
+                l == "accept" || l.startsWith("accept ") ||
+                l == "accept ride" || l == "confirm"
         }
         val hasRideMetric = (totalFare != null && totalFare > 0.0) || pickupKm > 0.0 || tripKm > 0.0
-        if (!hasRideMetric && !hasRealAccept && !hasUberCardText) return null
+        // Only block Uber home screen when there is NO real fare (>0), NO distance (>0), and NO accept/match button
+        if (isUberHomeScreen && !hasRealAccept && !hasRideMetric) return null
+        // Never allow empty ₹0.00 / 0.0 km pseudo-cards
+        if (!hasRideMetric && !hasRealAccept) return null
 
         val uberNoise = setOf(
             "auto", "uberx", "ubergo", "premier", "moto", "cash payment", "online payment",
