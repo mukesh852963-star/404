@@ -1,7 +1,7 @@
 {
-  "latestVersionCode": 53,
-  "latestVersionName": "1.53",
+  "latestVersionCode": 54,
+  "latestVersionName": "1.54",
   "releaseTimestampMs": 1797667218175,
-  "apkUrl": "https://github.com/mukesh852963-star/404/releases/download/v1.53/app-debug.apk",
-  "releaseNotes": "Version 1.53: Fix Uber ride/parcel card drop when home screen text shares the accessibility tree; keep pure home screens blocked."
+  "apkUrl": "https://github.com/mukesh852963-star/404/releases/download/v1.54/app-debug.apk",
+  "releaseNotes": "Version 1.54: Allow Uber mini-window/overlay containers and fallback Uber detection without touching Ola/Rapido."
 }

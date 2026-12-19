@@ -111,10 +111,12 @@ class BookingParser {
         collectLines(root, lines)
         if (lines.isEmpty()) return null
 
+        val lowerAll = lines.joinToString(" ").lowercase()
         return when {
             pkg.contains("uber") -> parseUber(root, lines)
             pkg.contains("rapido") -> parseRapido(root, lines)
             pkg.contains("ola") -> parseOla(root, lines)
+            lowerAll.contains("uber") || (lowerAll.contains("match") && lowerAll.contains("₹")) -> parseUber(root, lines)
             else -> null
         }
     }
