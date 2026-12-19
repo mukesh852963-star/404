@@ -15,6 +15,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import java.util.Locale
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.random.Random
 
 class BookingAccessibilityService : AccessibilityService() {
@@ -61,6 +62,9 @@ class BookingAccessibilityService : AccessibilityService() {
     private var wakeLock: PowerManager.WakeLock? = null
     private var lastSignature = ""
     private var lastSignatureTime = 0L
+    private val isProcessingRide = AtomicBoolean(false)
+    private var lastSpokenSig = ""
+    private var lastSpokenTime = 0L
 
     override fun onServiceConnected() {
         super.onServiceConnected()
@@ -119,71 +123,108 @@ class BookingAccessibilityService : AccessibilityService() {
         val booking = parsedBooking ?: return
         val t0 = System.nanoTime()
         
-        val sig = "${booking.appName}_${booking.fare}_${booking.pickupKm}_${booking.tripKm}_${booking.dropPickup}"
+        val sig = "${booking.appName}_${booking.fare}_${booking.pickupKm}_${booking.tripKm}_${booking.pickupText}_${booking.dropText}_${booking.dropPickup}"
         val now = System.currentTimeMillis()
-        if (sig == lastSignature && (now - lastSignatureTime) < 6000L) return
-        lastSignature = sig
-        lastSignatureTime = now
+        if (sig == lastSignature && (now - lastSignatureTime) < 8000L) return
+        if (!isProcessingRide.compareAndSet(false, true)) return
+        try {
+            lastSignature = sig
+            lastSignatureTime = now
 
-        val rejectReason = ruleEngine.evaluate(booking)
-        if (rejectReason != null) {
-            val ms = String.format(Locale.US, "%.2f", (System.nanoTime() - t0) / 1_000_000.0)
-            saveLog(booking, false, "$rejectReason (${ms}ms)")
-            return
-        }
-
-        if (prefs.serviceMode().equals("MONITOR", true) || prefs.monitorMode()) {
-            evaluateMonitorActivatePlanAndLog(booking, root, t0)
-            return
-        }
-
-        val activateFlowActive = isEighteenPerKmToggleEnabled()
-        if (activateFlowActive) {
-            if (!enforceActivatePlanAfterRules(booking, root, t0, false)) {
+            val rejectReason = ruleEngine.evaluate(booking)
+            if (rejectReason != null) {
+                val ms = String.format(Locale.US, "%.2f", (System.nanoTime() - t0) / 1_000_000.0)
+                saveLog(booking, false, "$rejectReason (${ms}ms)")
                 return
             }
-            val minDelayNs = 200_000_000L
-            val clickDoneNs = System.nanoTime()
-            try {
-                Thread.sleep(200L)
-            } catch (_: InterruptedException) { }
-            while ((System.nanoTime() - clickDoneNs) < minDelayNs) {
-                Thread.onSpinWait()
+
+            if (prefs.serviceMode().equals("MONITOR", true) || prefs.monitorMode()) {
+                evaluateMonitorActivatePlanAndLog(booking, root, t0)
+                return
             }
+
+            val activateFlowActive = isEighteenPerKmToggleEnabled()
+            if (activateFlowActive) {
+                if (!enforceActivatePlanAfterRules(booking, root, t0, false)) {
+                    return
+                }
+                val minDelayNs = 200_000_000L
+                val clickDoneNs = System.nanoTime()
+                try {
+                    Thread.sleep(200L)
+                } catch (_: InterruptedException) { }
+                while ((System.nanoTime() - clickDoneNs) < minDelayNs) {
+                    Thread.onSpinWait()
+                }
+            }
+            val clicked = findAndClickRecursive(root, ACCEPT_PATTERN)
+            val confirmed = clicked && verifyRideConfirmedAfterClick(booking)
+            val ms = String.format(Locale.US, "%.2f", (System.nanoTime() - t0) / 1_000_000.0)
+            if (confirmed) {
+                val speakNow = System.currentTimeMillis()
+                if (prefs.speakOnAccept() && !(sig == lastSpokenSig && (speakNow - lastSpokenTime) < 12000L)) {
+                    lastSpokenSig = sig
+                    lastSpokenTime = speakNow
+                    val pKm = if (booking.pickupKm > 0.0) String.format(Locale.US, "%.1f km", booking.pickupKm) else ""
+                    val pPlace = booking.pickupText.trim().ifBlank {
+                        booking.dropPickup.lines().firstOrNull { l -> l.trim().lowercase().startsWith("pickup:") }?.substringAfter(":")?.trim().orEmpty()
+                    }
+                    val dKm = if (booking.tripKm > 0.0) String.format(Locale.US, "%.1f km", booking.tripKm) else ""
+                    val dPlace = booking.dropText.trim().ifBlank {
+                        booking.dropPickup.lines().firstOrNull { l -> l.trim().lowercase().startsWith("drop:") }?.substringAfter(":")?.trim().orEmpty()
+                    }
+                    val parts = mutableListOf<String>()
+                    if (pKm.isNotEmpty() || pPlace.isNotEmpty()) {
+                        val pPart = listOf(pKm, pPlace).filter { it.isNotEmpty() }.joinToString(" ")
+                        parts.add("Pickup $pPart")
+                    }
+                    if (dKm.isNotEmpty() || dPlace.isNotEmpty()) {
+                        val dPart = listOf(dKm, dPlace).filter { it.isNotEmpty() }.joinToString(" ")
+                        parts.add("Drop $dPart")
+                    }
+                    val speechText = if (parts.isNotEmpty()) parts.joinToString(", ") else {
+                        val fareText = booking.fare?.toInt()?.let { "$it rupees" } ?: ""
+                        "Ride accepted $fareText".trim()
+                    }
+                    tts?.speak(speechText, TextToSpeech.QUEUE_FLUSH, null, "ride_ok")
+                }
+                if (prefs.goToAutoOff() && prefs.goToEnabled()) prefs.setGoToEnabled(false)
+                val okLabel = "Accept (${ms}ms)"
+                saveLog(booking, true, okLabel)
+            } else {
+                val failLabel = "Miss (${ms}ms)"
+                saveLog(booking, false, failLabel)
+            }
+        } finally {
+            isProcessingRide.set(false)
         }
-        val clicked = findAndClickRecursive(root, ACCEPT_PATTERN)
-        val ms = String.format(Locale.US, "%.2f", (System.nanoTime() - t0) / 1_000_000.0)
-        if (clicked) {
-            if (prefs.speakOnAccept()) {
-                val pKm = if (booking.pickupKm > 0.0) String.format(Locale.US, "%.1f km", booking.pickupKm) else ""
-                val pPlace = booking.pickupText.trim().ifBlank {
-                    booking.dropPickup.lines().firstOrNull { l -> l.trim().lowercase().startsWith("pickup:") }?.substringAfter(":")?.trim().orEmpty()
-                }
-                val dKm = if (booking.tripKm > 0.0) String.format(Locale.US, "%.1f km", booking.tripKm) else ""
-                val dPlace = booking.dropText.trim().ifBlank {
-                    booking.dropPickup.lines().firstOrNull { l -> l.trim().lowercase().startsWith("drop:") }?.substringAfter(":")?.trim().orEmpty()
-                }
-                val parts = mutableListOf<String>()
-                if (pKm.isNotEmpty() || pPlace.isNotEmpty()) {
-                    val pPart = listOf(pKm, pPlace).filter { it.isNotEmpty() }.joinToString(" ")
-                    parts.add("Pickup $pPart")
-                }
-                if (dKm.isNotEmpty() || dPlace.isNotEmpty()) {
-                    val dPart = listOf(dKm, dPlace).filter { it.isNotEmpty() }.joinToString(" ")
-                    parts.add("Drop $dPart")
-                }
-                val speechText = if (parts.isNotEmpty()) parts.joinToString(", ") else {
-                    val fareText = booking.fare?.toInt()?.let { "$it rupees" } ?: ""
-                    "Ride accepted $fareText".trim()
-                }
-                tts?.speak(speechText, TextToSpeech.QUEUE_FLUSH, null, "ride_ok")
-            }
-            if (prefs.goToAutoOff() && prefs.goToEnabled()) prefs.setGoToEnabled(false)
-            val okLabel = "Accept (${ms}ms)"
-            saveLog(booking, true, okLabel)
-        } else {
-            val failLabel = "Miss (${ms}ms)"
-            saveLog(booking, false, failLabel)
+    }
+
+    private fun verifyRideConfirmedAfterClick(booking: ParsedBooking): Boolean {
+        val failMarkers = listOf("no longer available", "missed", "expired", "too late", "already taken", "cancelled")
+        val confirmMarkers = listOf("navigate to pickup", "arriving", "pickup in", "otp", "start ride", "trip started", "accepted")
+        var stillHasAcceptButton = false
+        for (attempt in 0..2) {
+            try { Thread.sleep(60L) } catch (_: InterruptedException) { }
+            val active = rootInActiveWindow
+            if (active == null) return true
+            val texts = mutableListOf<String>()
+            collectNodeTexts(active, texts)
+            val joined = texts.joinToString(" ").lowercase()
+            if (failMarkers.any { joined.contains(it) }) return false
+            if (confirmMarkers.any { joined.contains(it) }) return true
+            stillHasAcceptButton = texts.any { ACCEPT_PATTERN.matches(it.trim()) }
+            if (!stillHasAcceptButton) return true
+        }
+        return !stillHasAcceptButton
+    }
+
+    private fun collectNodeTexts(node: AccessibilityNodeInfo?, out: MutableList<String>) {
+        if (node == null) return
+        node.text?.toString()?.trim()?.takeIf { it.isNotEmpty() }?.let { out.add(it) }
+        node.contentDescription?.toString()?.trim()?.takeIf { it.isNotEmpty() }?.let { out.add(it) }
+        for (i in 0 until node.childCount) {
+            collectNodeTexts(node.getChild(i), out)
         }
     }
 
