@@ -38,7 +38,7 @@ jobs:
       - name: Publish Latest APK to GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: latest
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'latest' }}
           name: Latest Build
           files: app/build/outputs/apk/debug/app-debug.apk
         env:
