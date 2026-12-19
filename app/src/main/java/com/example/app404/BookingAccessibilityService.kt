@@ -83,7 +83,7 @@ class BookingAccessibilityService : AccessibilityService() {
             cachedOlaEnabled = pr.appOlaEnabled()
         }
         return when (appName.lowercase()) {
-            "rapido" -> cachedRapidoEnabled; "uber" -> cachedUberEnabled; "ola" -> cachedOlaEnabled; else -> true
+            "rapido" -> cachedRapidoEnabled; "uber" -> cachedUberEnabled; "ola" -> cachedOlaEnabled; else -> false
         }
     }
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)

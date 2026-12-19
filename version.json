@@ -1,7 +1,7 @@
 {
-  "latestVersionCode": 55,
-  "latestVersionName": "1.55",
+  "latestVersionCode": 56,
+  "latestVersionName": "1.56",
   "releaseTimestampMs": 1797667218175,
-  "apkUrl": "https://github.com/mukesh852963-star/404/releases/download/v1.55/app-debug.apk",
-  "releaseNotes": "Version 1.55: Enforce strict per-app tick gate (no read, no log, no accept when unticked) for Rapido, Uber, and Ola."
+  "apkUrl": "https://github.com/mukesh852963-star/404/releases/download/v1.56/app-debug.apk",
+  "releaseNotes": "Version 1.56: Strict per-app tick gate (appKeyGate + safe-off), Uber card parse fallback, and high-visibility tvTimestamp."
 }

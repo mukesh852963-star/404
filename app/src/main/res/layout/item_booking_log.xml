@@ -30,8 +30,8 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="00:00:00"
-            android:textSize="11sp"
-            android:textColor="#94A3B8" />
+            android:textSize="14sp"
+              android:textColor="#FFD54F" />
     </LinearLayout>
 
 <TextView

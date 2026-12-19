@@ -128,7 +128,7 @@ class BookingParser {
                 val low = l.lowercase()
                 low.contains("uber") || low.contains("match") || low.contains("exclusive") || low.contains("request")
             }
-            if (hasUberHint || lines.any { it.trim().equals("Match", ignoreCase = true) || it.contains("₹") || it.contains("km", true) }) "Match" else return null
+            if (hasUberHint || lines.any { val t = it.trim(); t.equals("Match", ignoreCase = true) || it.contains("₹") || it.contains("km", true) || it.contains("min", true) || it.contains("pickup", true) || it.contains("drop", true) }) "Match" else "Card"
         }
         val joined = lines.joinToString(" | ")
         val fullCard = lines.joinToString("\n")
