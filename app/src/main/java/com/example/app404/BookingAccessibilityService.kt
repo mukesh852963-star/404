@@ -160,7 +160,7 @@ class BookingAccessibilityService : AccessibilityService() {
                 return
             }
 
-            val isRapidoBooking = booking.packageName.lowercase().contains("rapido") && isAppEnabledCached("rapido")
+            val isRapidoBooking = booking.appName.lowercase().contains("rapido") && isAppEnabledCached("rapido")
             val activateFlowActive = isRapidoBooking && isEighteenPerKmToggleEnabled()
             if (activateFlowActive) {
                 if (!enforceActivatePlanAfterRules(booking, root, t0, false)) {
