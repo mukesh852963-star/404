@@ -164,9 +164,13 @@ class BookingParser {
             l == "match" || l == "accept" || l == "accept ride" || l == "confirm"
         }
         if (isUberHomeScreen && !hasRealAccept) return null
+        val hasUberCardText = lines.any { l ->
+            val low = l.lowercase()
+            low.contains("match") || low.contains("pickup") || low.contains("drop") ||
+                low.contains("min") || low.contains("km") || low.contains("₹")
+        }
         val hasRideMetric = (totalFare != null && totalFare > 0.0) || pickupKm > 0.0 || tripKm > 0.0
-        if (!hasRideMetric && !hasRealAccept) return null
-        if (totalFare == null && pickupKm == 0.0 && tripKm == 0.0) return null
+        if (!hasRideMetric && !hasRealAccept && !hasUberCardText) return null
 
         val uberNoise = setOf(
             "auto", "uberx", "ubergo", "premier", "moto", "cash payment", "online payment",
