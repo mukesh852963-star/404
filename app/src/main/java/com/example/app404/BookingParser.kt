@@ -24,10 +24,10 @@ class BookingParser {
         private val RAPIDO_ACCEPT = listOf("accept", "accept ride", "confirm", "take ride")
         private val OLA_ACCEPT = listOf("accept", "accept ride", "confirm", "confirm booking", "accept booking")
         private val IGNORE_BUTTONS = listOf("go online", "offline", "on duty", "off duty")
-        private val DEC_FARE_REGEX = Regex("""₹\s*([0-9]+(?:\.[0-9]{1,2})?)""")
+        private val DEC_FARE_REGEX: Regex = Regex("""₹\s*([0-9]+(?:\.[0-9]{1,2})?)""")
         private val KM_MIN_LINE_REGEX = KM_MIN_LINE_REGEX
-        private val DIST_REGEX = Regex("""([0-9]+(?:\.[0-9]+)?)\s*(km|kms|m|mtr|meters?)\b""", RegexOption.IGNORE_CASE)
-        private val CURRENCY_REGEX = Regex("""(?:₹|rs\.?|inr)\s*([0-9]+(?:\.[0-9]+)?)""", RegexOption.IGNORE_CASE)
+        private val DIST_REGEX: Regex = Regex("""([0-9]+(?:\.[0-9]+)?)\s*(km|kms|m|mtr|meters?)\b""", RegexOption.IGNORE_CASE)
+        private val CURRENCY_REGEX: Regex = Regex("""(?:₹|rs\.?|inr)\s*([0-9]+(?:\.[0-9]+)?)""", RegexOption.IGNORE_CASE)
 
     }
 
