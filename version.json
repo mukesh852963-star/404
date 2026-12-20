@@ -1,7 +1,7 @@
 {
-  "latestVersionCode": 61,
-  "latestVersionName": "1.61",
+  "latestVersionCode": 62,
+  "latestVersionName": "1.62",
   "releaseTimestampMs": 1797667218175,
-  "apkUrl": "https://github.com/mukesh852963-star/404/releases/download/v1.61/app-debug.apk",
-  "releaseNotes": "Version 1.61: 20% smaller floating bubble, 20% bottom margin, trash-box drop dismiss only."
+  "apkUrl": "https://github.com/mukesh852963-star/404/releases/download/v1.62/app-debug.apk",
+  "releaseNotes": "Version 1.62: Use isolated activeLines in parseUber and match Auto/Match/min(km) mini-window cards."
 }

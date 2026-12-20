@@ -44,10 +44,10 @@ class BookingParser {
 
         val joined = lines.joinToString(" | ")
         val fullCard = lines.joinToString("\n")
-        var (totalFare, extraAmt) = extractFareBreakdown(lines)
+        var (totalFare, extraAmt) = extractFareBreakdown(activeLines)
         if (totalFare == null) {
             val decFareRegex = Regex("""₹\s*([0-9]+(?:\.[0-9]{1,2})?)""")
-            for (l in lines) {
+            for (l in activeLines) {
                 val m = decFareRegex.find(l)
                 if (m != null) {
                     totalFare = m.groupValues[1].toDoubleOrNull()
@@ -55,8 +55,8 @@ class BookingParser {
                 }
             }
         }
-        val allKm = extractAllDistancesKm(lines)
-        val (pickupKm, tripKm) = resolvePickupAndTripKm(lines, allKm)
+        val allKm = extractAllDistancesKm(activeLines)
+        val (pickupKm, tripKm) = resolvePickupAndTripKm(activeLines, allKm)
         if (totalFare == null && pickupKm == 0.0 && tripKm == 0.0) return null
 
         val commonNoise = setOf(
@@ -151,6 +151,12 @@ class BookingParser {
             it.contains("min away") || it.contains("mins away") ||
             Regex("""\b[0-9]+(?:\.[0-9]+)?\s*(?:km|m)\b""").containsMatchIn(it)
         }
+        // UBER_V162_CARD_PATTERNS: dark/light mini-window cards without explicit uber/pickup/drop words
+        val hasUberScreenshotCard = (
+            lowerLines.any { it == "match" || it.startsWith("match ") } &&
+            (lowerLines.any { it == "auto" || it.contains("cash payment") || it.contains("★") } ||
+             Regex("""\b\d+\s*mins?\s*\(\s*\d+(?:\.\d+)?\s*km\s*\)""", RegexOption.IGNORE_CASE).containsMatchIn(joinedLower))
+        )
         // UBER_V160_CARD_ISOLATION: if dashboard noise is mixed with a mini-window offer, keep only offer/metric lines
         val effectiveLines: List<String> = if (hasDashboardNoise && (hasExplicitOfferCue || hasPositiveFareCue || hasMiniCardCue)) {
             val filtered = lines.filter { ln ->
@@ -166,7 +172,7 @@ class BookingParser {
             lines
         }
         val activeLines = effectiveLines
-        if (hasDashboardNoise && !hasExplicitOfferCue && !hasPositiveFareCue && !hasMiniCardCue) return null
+        if (hasDashboardNoise && !hasExplicitOfferCue && !hasPositiveFareCue && !hasMiniCardCue && !hasUberScreenshotCard) return null
 
         var (totalFare, extraAmt) = extractFareBreakdown(lines)
         if (totalFare == null) {
@@ -193,7 +199,7 @@ class BookingParser {
         val allKm = if (bracketKm.isNotEmpty()) bracketKm else extractAllDistancesKm(lines)
         val (pickupKm, tripKm) = resolvePickupAndTripKm(lines, allKm)
         val lowerJoined = joined.lowercase()
-        val hasExplicitCardSignal = listOf(
+        val hasExplicitCardSignal = hasUberScreenshotCard || listOf(
             "pickup", "drop", "parcel", "package", "delivery", "connect",
             "accept ride", "confirm", "exclusive", "min away", "mins away", "ride request", "trip request"
         ).any { lowerJoined.contains(it) } || bracketKm.isNotEmpty()
