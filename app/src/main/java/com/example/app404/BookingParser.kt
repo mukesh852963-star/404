@@ -44,10 +44,10 @@ class BookingParser {
 
         val joined = lines.joinToString(" | ")
         val fullCard = lines.joinToString("\n")
-        var (totalFare, extraAmt) = extractFareBreakdown(activeLines)
+        var (totalFare, extraAmt) = extractFareBreakdown(lines)
         if (totalFare == null) {
             val decFareRegex = Regex("""₹\s*([0-9]+(?:\.[0-9]{1,2})?)""")
-            for (l in activeLines) {
+            for (l in lines) {
                 val m = decFareRegex.find(l)
                 if (m != null) {
                     totalFare = m.groupValues[1].toDoubleOrNull()
@@ -55,8 +55,8 @@ class BookingParser {
                 }
             }
         }
-        val allKm = extractAllDistancesKm(activeLines)
-        val (pickupKm, tripKm) = resolvePickupAndTripKm(activeLines, allKm)
+        val allKm = extractAllDistancesKm(lines)
+        val (pickupKm, tripKm) = resolvePickupAndTripKm(lines, allKm)
         if (totalFare == null && pickupKm == 0.0 && tripKm == 0.0) return null
 
         val commonNoise = setOf(
@@ -174,10 +174,10 @@ class BookingParser {
         val activeLines = effectiveLines
         if (hasDashboardNoise && !hasExplicitOfferCue && !hasPositiveFareCue && !hasMiniCardCue && !hasUberScreenshotCard) return null
 
-        var (totalFare, extraAmt) = extractFareBreakdown(lines)
+        var (totalFare, extraAmt) = extractFareBreakdown(activeLines)
         if (totalFare == null) {
             val decFareRegex = Regex("""₹\s*([0-9]+(?:\.[0-9]{1,2})?)""")
-            for (l in lines) {
+            for (l in activeLines) {
                 val m = decFareRegex.find(l)
                 if (m != null) {
                     totalFare = m.groupValues[1].toDoubleOrNull()
@@ -188,7 +188,7 @@ class BookingParser {
 
         val bracketKm = mutableListOf<Double>()
         val uberDistRegex = Regex("""\(\s*([0-9]+(?:\.[0-9]+)?)\s*(km|m)\s*\)""", RegexOption.IGNORE_CASE)
-        for (line in lines) {
+        for (line in activeLines) {
             for (m in uberDistRegex.findAll(line)) {
                 val v = m.groupValues[1].toDoubleOrNull() ?: continue
                 val u = m.groupValues[2].lowercase()
@@ -196,15 +196,15 @@ class BookingParser {
                 if (km in 0.01..250.0) bracketKm.add(km)
             }
         }
-        val allKm = if (bracketKm.isNotEmpty()) bracketKm else extractAllDistancesKm(lines)
-        val (pickupKm, tripKm) = resolvePickupAndTripKm(lines, allKm)
+        val allKm = if (bracketKm.isNotEmpty()) bracketKm else extractAllDistancesKm(activeLines)
+        val (pickupKm, tripKm) = resolvePickupAndTripKm(activeLines, allKm)
         val lowerJoined = joined.lowercase()
         val hasExplicitCardSignal = hasUberScreenshotCard || listOf(
             "pickup", "drop", "parcel", "package", "delivery", "connect",
             "accept ride", "confirm", "exclusive", "min away", "mins away", "ride request", "trip request"
         ).any { lowerJoined.contains(it) } || bracketKm.isNotEmpty()
         val hasTripOrParcelSignal = (pickupKm > 0.0 || tripKm > 0.0 || hasExplicitCardSignal)
-        val hasRealAccept = lines.any {
+        val hasRealAccept = activeLines.any {
             val l = it.trim().lowercase()
             l == "match" || l.startsWith("match ") ||
                 l == "accept" || l.startsWith("accept ") ||
