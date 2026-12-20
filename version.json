@@ -1,7 +1,7 @@
 {
-  "latestVersionCode": 62,
-  "latestVersionName": "1.62",
+  "latestVersionCode": 63,
+  "latestVersionName": "1.63",
   "releaseTimestampMs": 1797667218175,
-  "apkUrl": "https://github.com/mukesh852963-star/404/releases/download/v1.62/app-debug.apk",
-  "releaseNotes": "Version 1.62: Use isolated activeLines in parseUber and match Auto/Match/min(km) mini-window cards."
+  "apkUrl": "https://github.com/mukesh852963-star/404/releases/download/v1.63/app-debug.apk",
+  "releaseNotes": "Version 1.63: Uber mini-window activeLines address extraction & overlay config without touching Rapido/Ola."
 }

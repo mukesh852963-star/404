@@ -219,14 +219,15 @@ class BookingParser {
         val isUberHomeScreen = hasHomeNoiseOnly && !hasRealAccept && !hasExplicitCardSignal && pickupKm <= 0.0 && tripKm <= 0.0
         if (isUberHomeScreen) return null
         val hasRideMetric = (totalFare != null && totalFare > 0.0) || pickupKm > 0.0 || tripKm > 0.0
-        val hasUberParcelOrRide = hasRideMetric || hasTripOrParcelSignal || hasRealAccept
+        // UBER_V163_SAFE_FALLBACK: ensure mini-window Auto/Match/decimal-fare cards pass parseUber
+        val hasUberParcelOrRide = hasRideMetric || hasTripOrParcelSignal || hasRealAccept || hasUberScreenshotCard
         if (!hasUberParcelOrRide) return null
 
         val uberNoise = setOf(
             "auto", "uberx", "ubergo", "premier", "moto", "cash payment", "online payment",
             "match", "accept", "accept ride", "reject", "decline", "skip", "cancel", "close", "dismiss"
         )
-        val addrs = lines.map { it.trim() }.filter { line ->
+        val addrs = activeLines.map { it.trim() }.filter { line ->
             val l = line.lowercase()
             line.length in 6..160 &&
                 l !in uberNoise &&
