@@ -56,7 +56,7 @@ class BookingParser {
             }
         }
         val allKm = extractAllDistancesKm(lines)
-        val (pickupKm, tripKm) = resolvePickupAndTripKm(activeLines, allKm)
+        val (pickupKm, tripKm) = resolvePickupAndTripKm(lines, allKm)
         if (totalFare == null && pickupKm == 0.0 && tripKm == 0.0) return null
 
         val commonNoise = setOf(
