@@ -66,6 +66,8 @@ class BookingAccessibilityService : AccessibilityService() {
             "^(accept|accept ride|confirm|confirm ride|take ride|start ride|accept booking|match)$",
             RegexOption.IGNORE_CASE
         )
+        private val ACTIVATE_PLAN_EXACT_PATTERN = Regex("^(?i)activate\\s*plan.*$")
+        private val ACTIVATE_PLAN_CONTAINS_REGEX = Regex("(?i).*activate\\s*plan.*")
     }
 
     @Volatile internal var cachedRapidoEnabled = true
@@ -142,7 +144,6 @@ class BookingAccessibilityService : AccessibilityService() {
         val pm = getSystemService(POWER_SERVICE) as? PowerManager
         val isScreenOn = pm?.isInteractive ?: true
         if (!isScreenOn && !prefs.acceptScreenOff()) return
-        if (!isScreenOn && !prefs.acceptScreenOff()) return
         val candidateRoots = mutableListOf<AccessibilityNodeInfo>()
         try {
             windows?.forEach { w ->
@@ -215,14 +216,6 @@ class BookingAccessibilityService : AccessibilityService() {
                 if (!enforceActivatePlanAfterRules(booking, root, t0, false)) {
                     return
                 }
-                val minDelayNs = 200_000_000L
-                val clickDoneNs = System.nanoTime()
-                try {
-                    Thread.sleep(200L)
-                } catch (_: InterruptedException) { }
-                while ((System.nanoTime() - clickDoneNs) < minDelayNs) {
-                    Thread.onSpinWait()
-                }
             }
             if (prefs.isOnTripActive()) {
                 saveLog(booking, false, "On Trip")
@@ -244,11 +237,6 @@ class BookingAccessibilityService : AccessibilityService() {
                 val msFast = String.format(Locale.US, "%.2f", (System.nanoTime() - t0) / 1_000_000.0)
                 saveLog(booking, false, "Miss (${msFast}ms - Ola no-recharge/plan guard)")
                 return
-            }
-            if (activateFlowActive && !shouldBypassActivatePlanForRate20(booking)) {
-                if (!enforceActivatePlanAfterRules(booking, root, t0, false)) {
-                    return
-                }
             }
             val clicked = findAndClickRecursive(root, ACCEPT_PATTERN)
             val confirmed = clicked && verifyRideConfirmedAfterClick(booking)
@@ -281,7 +269,7 @@ class BookingAccessibilityService : AccessibilityService() {
                     }
                     tts?.speak(speechText, TextToSpeech.QUEUE_FLUSH, null, "ride_ok")
                 }
-                prefs.setOnTripActive(true, booking.appName)
+                if (prefs.onTripLockEnabled()) prefs.setOnTripActive(true, booking.appName)
                 if (prefs.goToAutoOff() && prefs.goToEnabled()) prefs.setGoToEnabled(false)
                 val okLabel = "Accept (${ms}ms)"
                 saveLog(booking, true, okLabel)
@@ -319,8 +307,8 @@ class BookingAccessibilityService : AccessibilityService() {
             "start ride", "trip started", "ride accepted", "drop off"
         )
 
-        for (attempt in 0..10) {
-            try { Thread.sleep(180L) } catch (_: InterruptedException) { }
+        for (attempt in 0..4) {
+            try { Thread.sleep(120L) } catch (_: InterruptedException) { }
             val active = try { rootInActiveWindow } catch (_: Throwable) { null } ?: continue
             val texts = mutableListOf<String>()
             try {
@@ -360,13 +348,12 @@ class BookingAccessibilityService : AccessibilityService() {
     }
 
     private fun findAndClickActivateAcrossScreen(fallbackRoot: AccessibilityNodeInfo): Boolean {
-        val actPattern = Regex("^(?i)activate\\s*plan.*$")
         try {
             val winList = windows
             if (winList != null) {
                 for (w in winList) {
                     val wRoot = w?.root
-                    if (wRoot != null && findAndClickRecursive(wRoot, actPattern)) {
+                    if (wRoot != null && findAndClickRecursive(wRoot, ACTIVATE_PLAN_EXACT_PATTERN)) {
                         return true
                     }
                 }
@@ -374,10 +361,10 @@ class BookingAccessibilityService : AccessibilityService() {
         } catch (_: Throwable) { }
         try {
             rootInActiveWindow?.let { activeRoot ->
-                if (findAndClickRecursive(activeRoot, actPattern)) return true
+                if (findAndClickRecursive(activeRoot, ACTIVATE_PLAN_EXACT_PATTERN)) return true
             }
         } catch (_: Throwable) { }
-        return findAndClickRecursive(fallbackRoot, actPattern)
+        return findAndClickRecursive(fallbackRoot, ACTIVATE_PLAN_EXACT_PATTERN)
     }
 
     private fun findAndClickRecursive(node: AccessibilityNodeInfo?, pattern: Regex): Boolean {
@@ -585,16 +572,6 @@ class BookingAccessibilityService : AccessibilityService() {
         } catch (_: Throwable) {
             try { targetNode.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK) } catch (_: Throwable) { }
         }
-        // Quick second safety tap (10ms later) with fresh random duration to avoid overlapping new cards
-        mainHandler.postDelayed({
-            try {
-                val dur2 = Random.nextLong(18L, 34L)
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                    dispatchGesture(buildThumbImpressionGesture(rect, dur2), null, null)
-                }
-                targetNode.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK)
-            } catch (_: Throwable) { }
-        }, 10L)
     }
 
     private fun findClickableAcceptNode(node: AccessibilityNodeInfo, label: String?): AccessibilityNodeInfo? {
@@ -659,7 +636,6 @@ class BookingAccessibilityService : AccessibilityService() {
         }
         val screenH = dm.heightPixels.coerceAtLeast(1)
         val tolY = screenH * 0.05f
-        val actRegex = Regex("(?i).*activate\\s*plan.*")
 
         fun findInRoot(root: android.view.accessibility.AccessibilityNodeInfo?): Pair<android.view.accessibility.AccessibilityNodeInfo, android.graphics.Rect>? {
             if (root == null) return null
@@ -689,8 +665,8 @@ class BookingAccessibilityService : AccessibilityService() {
                 if (!visible) continue
                 val txt = node.text?.toString()?.trim() ?: ""
                 val desc = node.contentDescription?.toString()?.trim() ?: ""
-                val matchesText = (txt.isNotEmpty() && actRegex.containsMatchIn(txt)) ||
-                    (desc.isNotEmpty() && actRegex.containsMatchIn(desc))
+                val matchesText = (txt.isNotEmpty() && ACTIVATE_PLAN_CONTAINS_REGEX.containsMatchIn(txt)) ||
+                    (desc.isNotEmpty() && ACTIVATE_PLAN_CONTAINS_REGEX.containsMatchIn(desc))
                 if (!matchesText) continue
 
                 var buttonNode: android.view.accessibility.AccessibilityNodeInfo? = node
@@ -809,9 +785,6 @@ class BookingAccessibilityService : AccessibilityService() {
         return (fare / km) >= 20.0
     }
 
-    private var lastActivatePlanClickSig: String? = null
-    private var lastActivatePlanClickAtMs: Long = 0L
-
     private fun enforceActivatePlanAfterRules(
         booking: ParsedBooking?,
         rootNode: android.view.accessibility.AccessibilityNodeInfo?,
@@ -822,11 +795,6 @@ class BookingAccessibilityService : AccessibilityService() {
             return true
         }
         if (shouldBypassActivatePlanForRate20(booking)) {
-            return true
-        }
-        val rideSig = booking?.let { "${it.appName}|${it.fare}|${it.pickupKm}|${it.tripKm}|${it.pickupText}|${it.dropText}" }
-        val nowMs = System.currentTimeMillis()
-        if (rideSig != null && rideSig == lastActivatePlanClickSig && (nowMs - lastActivatePlanClickAtMs) < 3500L) {
             return true
         }
         val clicked = findAndClickActivatePlanEveryRide(rootNode)
@@ -841,10 +809,6 @@ class BookingAccessibilityService : AccessibilityService() {
                 }
             }
             return false
-        }
-        if (rideSig != null) {
-            lastActivatePlanClickSig = rideSig
-            lastActivatePlanClickAtMs = System.currentTimeMillis()
         }
         waitAfterActivatePlan50Ms()
         return true

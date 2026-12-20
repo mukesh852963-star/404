@@ -92,6 +92,9 @@ class RulesPrefs(context: Context) {
     fun activateBeforeAccept(): Boolean = sp.getBoolean("activate_before_accept", false)
     fun setActivateBeforeAccept(v: Boolean) = sp.edit().putBoolean("activate_before_accept", v).apply()
 
+    fun onTripLockEnabled(): Boolean = sp.getBoolean("on_trip_lock_enabled", true)
+    fun setOnTripLockEnabled(v: Boolean) = sp.edit().putBoolean("on_trip_lock_enabled", v).apply()
+
     fun restoreDefaults() {
         sp.edit()
             .putBoolean("boost_service", true)

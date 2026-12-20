@@ -24,6 +24,11 @@ class BookingParser {
         private val RAPIDO_ACCEPT = listOf("accept", "accept ride", "confirm", "take ride")
         private val OLA_ACCEPT = listOf("accept", "accept ride", "confirm", "confirm booking", "accept booking")
         private val IGNORE_BUTTONS = listOf("go online", "offline", "on duty", "off duty")
+        private val DEC_FARE_REGEX = Regex("""₹\s*([0-9]+(?:\.[0-9]{1,2})?)""")
+        private val KM_MIN_LINE_REGEX = KM_MIN_LINE_REGEX
+        private val DIST_REGEX = Regex("""([0-9]+(?:\.[0-9]+)?)\s*(km|kms|m|mtr|meters?)\b""", RegexOption.IGNORE_CASE)
+        private val CURRENCY_REGEX = Regex("""(?:₹|rs\.?|inr)\s*([0-9]+(?:\.[0-9]+)?)""", RegexOption.IGNORE_CASE)
+
     }
 
     fun parseLines(packageName: String, lines: List<String>, explicitAcceptText: String? = null): ParsedBooking? {
@@ -46,7 +51,7 @@ class BookingParser {
         val fullCard = lines.joinToString("\n")
         var (totalFare, extraAmt) = extractFareBreakdown(lines)
         if (totalFare == null) {
-            val decFareRegex = Regex("""₹\s*([0-9]+(?:\.[0-9]{1,2})?)""")
+            val decFareRegex = DEC_FARE_REGEX
             for (l in lines) {
                 val m = decFareRegex.find(l)
                 if (m != null) {
@@ -71,7 +76,7 @@ class BookingParser {
                 !line.startsWith("₹") &&
                 !line.startsWith("+") &&
                 !isExtraOrFareNoiseLine(line) &&
-                !line.matches(Regex("""^[0-9.\s]+(km|kms|m|min|mins)$""", RegexOption.IGNORE_CASE))
+                !line.matches(KM_MIN_LINE_REGEX)
         }.distinct()
 
         val pText = addrs.getOrElse(0) { "" }
@@ -183,7 +188,7 @@ class BookingParser {
 
         var (totalFare, extraAmt) = extractFareBreakdown(activeLines)
         if (totalFare == null) {
-            val decFareRegex = Regex("""₹\s*([0-9]+(?:\.[0-9]{1,2})?)""")
+            val decFareRegex = DEC_FARE_REGEX
             for (l in activeLines) {
                 val m = decFareRegex.find(l)
                 if (m != null) {
@@ -290,7 +295,7 @@ class BookingParser {
                 !line.startsWith("₹") &&
                 !line.startsWith("+") &&
                 !isExtraOrFareNoiseLine(line) &&
-                !line.matches(Regex("""^[0-9.\s]+(km|kms|m|min|mins)$""", RegexOption.IGNORE_CASE))
+                !line.matches(KM_MIN_LINE_REGEX)
         }.distinct()
 
         val pText = addrs.getOrElse(0) { "" }
@@ -338,7 +343,7 @@ class BookingParser {
                 !line.startsWith("₹") &&
                 !line.startsWith("+") &&
                 !isExtraOrFareNoiseLine(line) &&
-                !line.matches(Regex("""^[0-9.\s]+(km|kms|m|min|mins)$""", RegexOption.IGNORE_CASE))
+                !line.matches(KM_MIN_LINE_REGEX)
         }.distinct()
 
         val pText = addrs.getOrElse(0) { "" }
@@ -399,7 +404,7 @@ class BookingParser {
         var labeledPickup: Double? = null
         var labeledTrip: Double? = null
         var sawZeroDistLine = false
-        val distRegex = Regex("""([0-9]+(?:\.[0-9]+)?)\s*(km|kms|m|mtr|meters?)\b""", RegexOption.IGNORE_CASE)
+        val distRegex = DIST_REGEX
 
         for (raw in lines) {
             val line = raw.trim()
@@ -468,7 +473,7 @@ class BookingParser {
     private fun extractFareBreakdown(lines: List<String>): Pair<Double?, Double> {
         val plusAmountRegex = Regex("""\+\s*(?:₹|rs\.?|inr)?\s*([0-9]+(?:\.[0-9]+)?)""", RegexOption.IGNORE_CASE)
         val extraKeywordRegex = Regex("""(?:tip|extra|surge|boost|bonus|incentive|surcharge)[^0-9]{0,12}(?:₹|rs\.?|inr)?\s*([0-9]+(?:\.[0-9]+)?)""", RegexOption.IGNORE_CASE)
-        val currencyRegex = Regex("""(?:₹|rs\.?|inr)\s*([0-9]+(?:\.[0-9]+)?)""", RegexOption.IGNORE_CASE)
+        val currencyRegex = CURRENCY_REGEX
 
         var baseFare: Double? = null
         var extraTotal = 0.0
@@ -550,7 +555,7 @@ class BookingParser {
 
     private fun extractAllDistancesKm(lines: List<String>): List<Double> {
         val list = mutableListOf<Double>()
-        val distRegex = Regex("""([0-9]+(?:\.[0-9]+)?)\s*(km|kms|m|mtr|meters?)\b""", RegexOption.IGNORE_CASE)
+        val distRegex = DIST_REGEX
         for (line in lines) {
             for (m in distRegex.findAll(line)) {
                 val value = m.groupValues[1].toDoubleOrNull() ?: continue

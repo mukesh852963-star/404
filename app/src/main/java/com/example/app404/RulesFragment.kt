@@ -464,6 +464,7 @@ class RulesFragment : Fragment() {
         val swSpeak = addSwitchRow(card5, "Speak on Ride Accept (राइड एक्सेप्ट होने पर बोलें)", prefs.speakOnAccept())
         val swScreenOff = addSwitchRow(card5, "Accept When Screen OFF (स्क्रीन ऑफ होने पर भी उठाएं)", prefs.acceptScreenOff())
         val swActivate18 = addSwitchRow(card5, "₹18/km", prefs.activateBeforeAccept())
+        val swOnTripLock = addSwitchRow(card5, "On-Trip Lock (राइड एक्सेप्ट पर लॉक)", prefs.onTripLockEnabled())
 
         // =========================================================
         // Bottom Buttons: Restore Default + Conditional Save & Apply
@@ -530,6 +531,7 @@ class RulesFragment : Fragment() {
             prefs.setSpeakOnAccept(swSpeak.isChecked)
             prefs.setAcceptScreenOff(swScreenOff.isChecked)
             prefs.setActivateBeforeAccept(swActivate18.isChecked)
+            prefs.setOnTripLockEnabled(swOnTripLock.isChecked)
 
             val ovIntent = Intent(ctx, OverlayService::class.java)
             if (swFloating.isChecked) {
