@@ -158,7 +158,8 @@ class OverlayService : Service() {
                     val minX = marginX
                     val maxX = (sw - vw - marginX).coerceAtLeast(minX)
                     val minY = topInset.coerceAtMost((sh * 0.12f).toInt()).coerceAtLeast((16 * density).toInt())
-                    val maxY = (sh - vh - navInset).coerceAtLeast(minY)
+                    val bottomMargin = maxOf(navInset, minY + (24 * density).toInt(), (76 * density).toInt())
+                    val maxY = (sh - vh - bottomMargin).coerceAtLeast(minY)
                     params.x = (initialX + (event.rawX - initialTouchX).toInt()).coerceIn(minX, maxX)
                     params.y = (initialY + (event.rawY - initialTouchY).toInt()).coerceIn(minY, maxY)
                     try {
@@ -186,6 +187,10 @@ class OverlayService : Service() {
                     } else if (dx < 18f && dy < 18f && elapsed < 400L) {
                         handleBubbleTap()
                     }
+                    true
+                }
+                MotionEvent.ACTION_CANCEL -> {
+                    hideTrashTarget()
                     true
                 }
                 else -> false
@@ -317,7 +322,8 @@ class OverlayService : Service() {
         val bubbleWrap = view.findViewById<View>(R.id.overlay_bubble_wrap)
 
         if (prefs.isOnTripActive()) {
-            tv.text = "On Trip"
+            tv.text = "ON T"
+            tv.textSize = 9.5f
             tv.setTextColor(Color.WHITE)
             lockIcon?.visibility = View.VISIBLE
             finishBtn?.visibility = if (finishMenuVisible) View.VISIBLE else View.GONE
@@ -339,10 +345,11 @@ class OverlayService : Service() {
         val isMonitor = prefs.serviceMode().equals("monitor", ignoreCase = true)
         when {
             !permOk -> { tv.text = "FIX"; tv.setTextColor(Color.parseColor("#FF5F56")) }
-            engineOn && isMonitor -> { tv.text = "WATCH"; tv.setTextColor(Color.parseColor("#38BDF8")) }
+            engineOn && isMonitor -> { tv.text = "W"; tv.setTextColor(Color.parseColor("#38BDF8")) }
             engineOn -> { tv.text = "ON"; tv.setTextColor(Color.parseColor("#3FB950")) }
             else -> { tv.text = "OFF"; tv.setTextColor(Color.parseColor("#D97706")) }
         }
+        tv.textSize = 9.5f
     }
 
     private fun isAccessibilityGranted(): Boolean {
