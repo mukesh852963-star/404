@@ -25,7 +25,7 @@ class BookingParser {
         private val OLA_ACCEPT = listOf("accept", "accept ride", "confirm", "confirm booking", "accept booking")
         private val IGNORE_BUTTONS = listOf("go online", "offline", "on duty", "off duty")
         private val DEC_FARE_REGEX: Regex = Regex("""₹\s*([0-9]+(?:\.[0-9]{1,2})?)""")
-        private val KM_MIN_LINE_REGEX = KM_MIN_LINE_REGEX
+        private val KM_MIN_LINE_REGEX: Regex = Regex("""^[0-9.\s]+(km|kms|m|min|mins)$""", RegexOption.IGNORE_CASE)
         private val DIST_REGEX: Regex = Regex("""([0-9]+(?:\.[0-9]+)?)\s*(km|kms|m|mtr|meters?)\b""", RegexOption.IGNORE_CASE)
         private val CURRENCY_REGEX: Regex = Regex("""(?:₹|rs\.?|inr)\s*([0-9]+(?:\.[0-9]+)?)""", RegexOption.IGNORE_CASE)
 
@@ -149,14 +149,14 @@ class BookingParser {
             "notification", "signal strength", "bars of", "battery ", "bluetooth connected",
             "location requests", "v-appstore", "download manager", "flipkart", "kb/s"
         )
-        val hasUberStrongCard: Regex = Regex("""₹\s*[1-9][0-9,]*(?:\.[0-9]{1,2})?""").containsMatchIn(joinedLower) && (lowerLines.any { it == "match" || it.startsWith("match ") || it.contains("exclusive") } || Regex("""\b\d+\s*mins?\s*\(\s*\d+(?:\.\d+)?\s*km\s*\)""", RegexOption.IGNORE_CASE).containsMatchIn(joinedLower))
+        val hasUberStrongCard = Regex("""₹\s*[1-9][0-9,]*(?:\.[0-9]{1,2})?""").containsMatchIn(joinedLower) && (lowerLines.any { it == "match" || it.startsWith("match ") || it.contains("exclusive") } || Regex("""\b\d+\s*mins?\s*\(\s*\d+(?:\.\d+)?\s*km\s*\)""", RegexOption.IGNORE_CASE).containsMatchIn(joinedLower))
         if (shadeNoiseMarkers.any { joinedLower.contains(it) } && !hasUberStrongCard) return null
         val hasDashboardNoise = homeDashboardMarkers.any { joinedLower.contains(it) }
         val hasExplicitOfferCue = lowerLines.any {
             it == "match" || it.startsWith("match ") || it.contains("exclusive") ||
             it.contains("accept ride") || it.contains("delivery") || it.contains("package")
         }
-        val hasPositiveFareCue: Regex = Regex("""₹\s*[1-9][0-9,]*(?:\.[0-9]{1,2})?""").containsMatchIn(joinedLower)
+        val hasPositiveFareCue = Regex("""₹\s*[1-9][0-9,]*(?:\.[0-9]{1,2})?""").containsMatchIn(joinedLower)
         val hasMiniCardCue = lowerLines.any {
             it.contains("match") || it.contains("exclusive") || it.contains("accept") ||
             it.contains("decline") || it.contains("pickup") || it.contains("drop") ||
@@ -199,7 +199,7 @@ class BookingParser {
         }
 
         val bracketKm = mutableListOf<Double>()
-        val uberDistRegex: Regex = Regex("""\(\s*([0-9]+(?:\.[0-9]+)?)\s*(km|m)\s*\)""", RegexOption.IGNORE_CASE)
+        val uberDistRegex = Regex("""\(\s*([0-9]+(?:\.[0-9]+)?)\s*(km|m)\s*\)""", RegexOption.IGNORE_CASE)
         for (line in activeLines) {
             for (m in uberDistRegex.findAll(line)) {
                 val v = m.groupValues[1].toDoubleOrNull() ?: continue
@@ -471,8 +471,8 @@ class BookingParser {
     }
 
     private fun extractFareBreakdown(lines: List<String>): Pair<Double?, Double> {
-        val plusAmountRegex: Regex = Regex("""\+\s*(?:₹|rs\.?|inr)?\s*([0-9]+(?:\.[0-9]+)?)""", RegexOption.IGNORE_CASE)
-        val extraKeywordRegex: Regex = Regex("""(?:tip|extra|surge|boost|bonus|incentive|surcharge)[^0-9]{0,12}(?:₹|rs\.?|inr)?\s*([0-9]+(?:\.[0-9]+)?)""", RegexOption.IGNORE_CASE)
+        val plusAmountRegex = Regex("""\+\s*(?:₹|rs\.?|inr)?\s*([0-9]+(?:\.[0-9]+)?)""", RegexOption.IGNORE_CASE)
+        val extraKeywordRegex = Regex("""(?:tip|extra|surge|boost|bonus|incentive|surcharge)[^0-9]{0,12}(?:₹|rs\.?|inr)?\s*([0-9]+(?:\.[0-9]+)?)""", RegexOption.IGNORE_CASE)
         val currencyRegex = CURRENCY_REGEX
 
         var baseFare: Double? = null
