@@ -289,7 +289,7 @@ class BookingAccessibilityService : AccessibilityService() {
                 val missReason = when {
                     appKey.contains("ola") && !clicked -> "Miss (${ms}ms - Ola buffer/button not ready)"
                     !clicked -> "Miss (${ms}ms - ride removed during buffer)"
-                    else -> "Miss (${ms}ms - unconfirmed after tap)"
+                    else -> "Miss (${ms}ms - rejected/failed after tap)"
                 }
                 saveLog(booking, false, missReason)
             }
@@ -335,11 +335,19 @@ class BookingAccessibilityService : AccessibilityService() {
                 "start ride", "trip started", "ride accepted", "drop off", "arriving"
             )
             if (successMarkers.any { joined.contains(it) }) return true
-            if (failMarkers.any { joined.contains(it) }) return false
             if (confirmMarkers.any { joined.contains(it) }) return true
+            if (failMarkers.any { joined.contains(it) }) return false
             if (loadingMarkers.any { joined.contains(it) }) continue
         }
-        return false
+        val stillShowingAccept = try {
+            val cur = rootInActiveWindow
+            if (cur != null) {
+                val curTexts = mutableListOf<String>()
+                collectNodeTexts(cur, curTexts)
+                curTexts.any { ACCEPT_PATTERN.matches(it.trim()) }
+            } else false
+        } catch (_: Throwable) { false }
+        return !stillShowingAccept
     }
 
     private fun collectNodeTexts(node: AccessibilityNodeInfo?, out: MutableList<String>) {
