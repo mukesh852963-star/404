@@ -809,6 +809,9 @@ class BookingAccessibilityService : AccessibilityService() {
         return (fare / km) >= 20.0
     }
 
+    private var lastActivatePlanClickSig: String? = null
+    private var lastActivatePlanClickAtMs: Long = 0L
+
     private fun enforceActivatePlanAfterRules(
         booking: ParsedBooking?,
         rootNode: android.view.accessibility.AccessibilityNodeInfo?,
@@ -819,6 +822,11 @@ class BookingAccessibilityService : AccessibilityService() {
             return true
         }
         if (shouldBypassActivatePlanForRate20(booking)) {
+            return true
+        }
+        val rideSig = booking?.let { "${it.appName}|${it.fare}|${it.pickupKm}|${it.tripKm}|${it.pickupText}|${it.dropText}" }
+        val nowMs = System.currentTimeMillis()
+        if (rideSig != null && rideSig == lastActivatePlanClickSig && (nowMs - lastActivatePlanClickAtMs) < 3500L) {
             return true
         }
         val clicked = findAndClickActivatePlanEveryRide(rootNode)
@@ -833,6 +841,10 @@ class BookingAccessibilityService : AccessibilityService() {
                 }
             }
             return false
+        }
+        if (rideSig != null) {
+            lastActivatePlanClickSig = rideSig
+            lastActivatePlanClickAtMs = System.currentTimeMillis()
         }
         waitAfterActivatePlan50Ms()
         return true
