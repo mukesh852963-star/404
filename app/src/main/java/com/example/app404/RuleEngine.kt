@@ -25,7 +25,7 @@ class RuleEngine(private val prefs: RulesPrefs) {
         }
 
         // 2. Multi-Stop Ride
-        val isMultiStop = booking.isMultiStop || fullCardLower.contains("stop") || fullCardLower.contains("multi")
+        val isMultiStop = booking.isMultiStop || Regex("""\b(multi[-\s]?stop|extra\s*stop|\d+\s*stops?)\b""").containsMatchIn(fullCardLower)
         if (isMultiStop && !prefs.allowExtraTrip()) {
             return "Multi-Stop ride disabled"
         }
@@ -84,14 +84,14 @@ class RuleEngine(private val prefs: RulesPrefs) {
         if (prefs.blockedPickupEnabled() && pickupMatchScope.isNotEmpty()) {
             val blockedPickups = parseActiveList(prefs.allowedPickupAreas())
             for (bp in blockedPickups) {
-                if (pickupMatchScope.contains(bp)) return "Blocked pickup matched: $bp"
+                if (normArea(pickupMatchScope).contains(normArea(bp))) return "Blocked pickup matched: $bp"
             }
         }
 
         if (prefs.blockedAreasEnabled() && dropMatchScope.isNotEmpty()) {
             val blockedDrops = parseActiveList(prefs.blockedAreas())
             for (bd in blockedDrops) {
-                if (dropMatchScope.contains(bd)) return "Blocked drop matched: $bd"
+                if (normArea(dropMatchScope).contains(normArea(bd))) return "Blocked drop matched: $bd"
             }
         }
 
@@ -100,7 +100,8 @@ class RuleEngine(private val prefs: RulesPrefs) {
             val targets = parseActiveList(prefs.allowedDropAreas())
             if (targets.isEmpty()) return "Go-To ON but no Go-To location added"
             if (dropMatchScope.isBlank()) return "Go-To ON but Drop address not readable"
-            if (targets.none { dropMatchScope.contains(it) }) {
+            val nd = normArea(dropMatchScope)
+                if (targets.none { nd.contains(normArea(it)) }) {
                 val label = dropLower.ifBlank { booking.dropPickup.replace("\n", " ") }
                 return "Drop '$label' outside Go-To list"
             }
@@ -108,6 +109,9 @@ class RuleEngine(private val prefs: RulesPrefs) {
 
         return null
     }
+
+    private fun normArea(s: String): String =
+        s.lowercase(Locale.US).replace(Regex("""[^a-z0-9\s]"""), " ").replace(Regex("""\s+"""), " ").trim()
 
     private fun parseActiveList(raw: String): List<String> {
         val trimmed = raw.trim()

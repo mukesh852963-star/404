@@ -18,6 +18,13 @@ data class ParsedBooking(
     val confidence: Float
 )
 
+private fun isCardUiNoiseLine(s: String): Boolean {
+    val t = s.trim().lowercase()
+    if (t.isEmpty()) return true
+    if (t in setOf("accept", "reject", "auto", "auto boost", "go online", "offline", "on duty", "off duty")) return true
+    return Regex("""^(see\s+\d+\s+more\s+orders?|\d+\s+orders?|home|orders|go\s*to|services?)$""").matches(t)
+}
+
 class BookingParser {
     companion object {
         private val UBER_ACCEPT = listOf("match", "accept", "accept ride", "confirm")
@@ -76,7 +83,7 @@ class BookingParser {
                 !line.startsWith("₹") &&
                 !line.startsWith("+") &&
                 !isExtraOrFareNoiseLine(line) &&
-                !line.matches(KM_MIN_LINE_REGEX)
+                !line.matches(KM_MIN_LINE_REGEX) && !isCardUiNoiseLine(line)
         }.distinct()
 
         val pText = addrs.getOrElse(0) { "" }
@@ -295,7 +302,7 @@ class BookingParser {
                 !line.startsWith("₹") &&
                 !line.startsWith("+") &&
                 !isExtraOrFareNoiseLine(line) &&
-                !line.matches(KM_MIN_LINE_REGEX)
+                !line.matches(KM_MIN_LINE_REGEX) && !isCardUiNoiseLine(line)
         }.distinct()
 
         val pText = addrs.getOrElse(0) { "" }
@@ -343,7 +350,7 @@ class BookingParser {
                 !line.startsWith("₹") &&
                 !line.startsWith("+") &&
                 !isExtraOrFareNoiseLine(line) &&
-                !line.matches(KM_MIN_LINE_REGEX)
+                !line.matches(KM_MIN_LINE_REGEX) && !isCardUiNoiseLine(line)
         }.distinct()
 
         val pText = addrs.getOrElse(0) { "" }
