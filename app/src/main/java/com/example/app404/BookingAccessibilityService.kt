@@ -245,6 +245,11 @@ class BookingAccessibilityService : AccessibilityService() {
                 saveLog(booking, false, "Miss (${msFast}ms - Ola no-recharge/plan guard)")
                 return
             }
+            if (activateFlowActive && !shouldBypassActivatePlanForRate20(booking)) {
+                if (!enforceActivatePlanAfterRules(booking, root, t0, false)) {
+                    return
+                }
+            }
             val clicked = findAndClickRecursive(root, ACCEPT_PATTERN)
             val confirmed = clicked && verifyRideConfirmedAfterClick(booking)
             val ms = String.format(Locale.US, "%.2f", (System.nanoTime() - t0) / 1_000_000.0)
