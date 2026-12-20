@@ -544,15 +544,16 @@ class BookingAccessibilityService : AccessibilityService() {
         } catch (_: Throwable) {
             try { targetNode.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK) } catch (_: Throwable) { }
         }
-        // Quick second safety tap (35ms later) for human-like double-tap confirmation
+        // Quick second safety tap (10ms later) with fresh random duration to avoid overlapping new cards
         mainHandler.postDelayed({
             try {
+                val dur2 = Random.nextLong(18L, 34L)
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                    dispatchGesture(buildThumbImpressionGesture(rect, dur), null, null)
+                    dispatchGesture(buildThumbImpressionGesture(rect, dur2), null, null)
                 }
                 targetNode.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK)
             } catch (_: Throwable) { }
-        }, 35L)
+        }, 10L)
     }
 
     private fun findClickableAcceptNode(node: AccessibilityNodeInfo, label: String?): AccessibilityNodeInfo? {
