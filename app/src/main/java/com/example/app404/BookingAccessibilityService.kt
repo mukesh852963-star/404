@@ -215,7 +215,7 @@ class BookingAccessibilityService : AccessibilityService() {
                 if (!enforceActivatePlanAfterRules(booking, root, t0, false)) {
                     return
                 }
-                val minDelayNs = 80_000_000L
+                val minDelayNs = 200_000_000L
                 val clickDoneNs = System.nanoTime()
                 try {
                     Thread.sleep(200L)
@@ -500,38 +500,59 @@ class BookingAccessibilityService : AccessibilityService() {
             "uber" -> if (isAppEnabledCached("uber")) acceptUber(root, buttonLabel)
             "rapido" -> if (isAppEnabledCached("rapido")) acceptRapido(root, buttonLabel)
             "ola" -> if (isAppEnabledCached("ola")) acceptOla(root, buttonLabel)
-            else -> performHumanThumbTap(root, buttonLabel, delayRangeMs = 200L..380L)
+            else -> performHumanThumbTap(root, buttonLabel, delayRangeMs = 0L..0L)
         }
     }
 
     private fun acceptUber(root: AccessibilityNodeInfo, buttonLabel: String?) {
         // Uber Match / Accept bottom-sheet button: slight reaction pause + thumb tap
-        performHumanThumbTap(root, buttonLabel ?: "Match", delayRangeMs = 190L..360L)
+        performHumanThumbTap(root, buttonLabel ?: "Match", delayRangeMs = 0L..0L)
     }
 
     private fun acceptRapido(root: AccessibilityNodeInfo, buttonLabel: String?) {
         // Rapido Captain Accept button: thumb-zone randomized pixel gesture
-        performHumanThumbTap(root, buttonLabel ?: "Accept", delayRangeMs = 170L..340L)
+        performHumanThumbTap(root, buttonLabel ?: "Accept", delayRangeMs = 0L..0L)
     }
 
     private fun acceptOla(root: AccessibilityNodeInfo, buttonLabel: String?) {
-        performHumanThumbTap(root, buttonLabel ?: "Accept", delayRangeMs = 210L..410L)
+        performHumanThumbTap(root, buttonLabel ?: "Accept", delayRangeMs = 0L..0L)
     }
 
     private fun performHumanThumbTap(root: AccessibilityNodeInfo, label: String?, delayRangeMs: LongRange) {
         val targetNode = findClickableAcceptNode(root, label) ?: return
         val rect = Rect(); targetNode.getBoundsInScreen(rect)
         if (rect.width() <= 4 || rect.height() <= 4) return
-        val isBoost = prefs.allowPostServer()
-        val delay = if (isBoost) Random.nextLong(10L, 21L) else Random.nextLong(50L, 301L)
-        val dur = Random.nextLong(55L, 115L)
-        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+        val dur = Random.nextLong(22L, 38L)
+        val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
+        try {
+            var dispatched = false
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                val cb = object : AccessibilityService.GestureResultCallback() {
+                    override fun onCancelled(gestureDescription: GestureDescription?) {
+                        try {
+                            if (!targetNode.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK)) {
+                                dispatchGesture(buildThumbImpressionGesture(rect, dur), null, null)
+                            }
+                        } catch (_: Throwable) { }
+                    }
+                }
+                dispatched = dispatchGesture(buildThumbImpressionGesture(rect, dur), cb, mainHandler)
+            }
+            if (!dispatched) {
+                targetNode.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK)
+            }
+        } catch (_: Throwable) {
+            try { targetNode.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK) } catch (_: Throwable) { }
+        }
+        // Quick second safety tap (35ms later) for human-like double-tap confirmation
+        mainHandler.postDelayed({
             try {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
                     dispatchGesture(buildThumbImpressionGesture(rect, dur), null, null)
                 }
+                targetNode.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK)
             } catch (_: Throwable) { }
-        }, delay)
+        }, 35L)
     }
 
     private fun findClickableAcceptNode(node: AccessibilityNodeInfo, label: String?): AccessibilityNodeInfo? {
@@ -729,7 +750,7 @@ class BookingAccessibilityService : AccessibilityService() {
     }
 
     private fun waitAfterActivatePlan50Ms() {
-        val minDelayNs = 80_000_000L
+        val minDelayNs = 200_000_000L
         val clickDoneNs = System.nanoTime()
         try {
             Thread.sleep(200L)
