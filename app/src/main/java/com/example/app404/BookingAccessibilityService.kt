@@ -151,7 +151,7 @@ class BookingAccessibilityService : AccessibilityService() {
                     if ((wp.contains("rapido") && !isAppEnabledCached("rapido")) ||
                         (wp.contains("uber") && !isAppEnabledCached("uber")) ||
                         (wp.contains("ola") && !isAppEnabledCached("ola"))) return@forEach
-                if (wp != packageName.lowercase() && (wp in BOOKING_PACKAGES || wp.contains("rapido") || wp.contains("uber") || wp.contains("ola") || wp == "android" || wp.contains("systemui"))) {
+                if (wp != packageName.lowercase() && (wp in BOOKING_PACKAGES || wp.contains("rapido") || wp.contains("uber") || wp.contains("ola"))) {
                     candidateRoots.add(r)
                 }
             }
@@ -161,7 +161,7 @@ class BookingAccessibilityService : AccessibilityService() {
                     if ((wp.contains("rapido") && !isAppEnabledCached("rapido")) ||
                         (wp.contains("uber") && !isAppEnabledCached("uber")) ||
                         (wp.contains("ola") && !isAppEnabledCached("ola"))) return@let
-            if (wp != packageName.lowercase() && (wp in BOOKING_PACKAGES || wp.contains("rapido") || wp.contains("uber") || wp.contains("ola") || wp == "android" || wp.contains("systemui"))) {
+            if (wp != packageName.lowercase() && (wp in BOOKING_PACKAGES || wp.contains("rapido") || wp.contains("uber") || wp.contains("ola"))) {
                 if (candidateRoots.none { it == r }) candidateRoots.add(r)
             }
         }

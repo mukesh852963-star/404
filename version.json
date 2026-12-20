@@ -1,7 +1,7 @@
 {
-  "latestVersionCode": 63,
-  "latestVersionName": "1.63",
+  "latestVersionCode": 64,
+  "latestVersionName": "1.64",
   "releaseTimestampMs": 1797667218175,
-  "apkUrl": "https://github.com/mukesh852963-star/404/releases/download/v1.63/app-debug.apk",
-  "releaseNotes": "Version 1.63: Uber mini-window activeLines address extraction & overlay config without touching Rapido/Ola."
+  "apkUrl": "https://github.com/mukesh852963-star/404/releases/download/v1.64/app-debug.apk",
+  "releaseNotes": "Version 1.64: Block notification/SystemUI shade in Uber and restore clean Rapido routing."
 }

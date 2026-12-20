@@ -139,6 +139,12 @@ class BookingParser {
             "unable to go offline", "you're online", "waybill",
             "see upcoming promotions", "see driving time", "phone battery remaining"
         )
+        // UBER_V164_SHADE_GUARD: reject notification shade / status-bar dumps
+        val shadeNoiseMarkers = listOf(
+            "notification", "signal strength", "bars of", "battery ", "bluetooth connected",
+            "location requests", "v-appstore", "download manager", "flipkart", "kb/s"
+        )
+        if (shadeNoiseMarkers.any { joinedLower.contains(it) }) return null
         val hasDashboardNoise = homeDashboardMarkers.any { joinedLower.contains(it) }
         val hasExplicitOfferCue = lowerLines.any {
             it == "match" || it.startsWith("match ") || it.contains("exclusive") ||
