@@ -1,7 +1,7 @@
 {
-  "latestVersionCode": 64,
-  "latestVersionName": "1.64",
+  "latestVersionCode": 65,
+  "latestVersionName": "1.65",
   "releaseTimestampMs": 1797667218175,
-  "apkUrl": "https://github.com/mukesh852963-star/404/releases/download/v1.64/app-debug.apk",
-  "releaseNotes": "Version 1.64: Block notification/SystemUI shade in Uber and restore clean Rapido routing."
+  "apkUrl": "https://github.com/mukesh852963-star/404/releases/download/v1.65/app-debug.apk",
+  "releaseNotes": "Version 1.65: Uber-only shade guard refinement; Rapido, Ola, and service routing untouched."
 }

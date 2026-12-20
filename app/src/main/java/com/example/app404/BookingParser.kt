@@ -144,7 +144,8 @@ class BookingParser {
             "notification", "signal strength", "bars of", "battery ", "bluetooth connected",
             "location requests", "v-appstore", "download manager", "flipkart", "kb/s"
         )
-        if (shadeNoiseMarkers.any { joinedLower.contains(it) }) return null
+        val hasUberStrongCard = Regex("""₹\s*[1-9][0-9,]*(?:\.[0-9]{1,2})?""").containsMatchIn(joinedLower) && (lowerLines.any { it == "match" || it.startsWith("match ") || it.contains("exclusive") } || Regex("""\b\d+\s*mins?\s*\(\s*\d+(?:\.\d+)?\s*km\s*\)""", RegexOption.IGNORE_CASE).containsMatchIn(joinedLower))
+        if (shadeNoiseMarkers.any { joinedLower.contains(it) } && !hasUberStrongCard) return null
         val hasDashboardNoise = homeDashboardMarkers.any { joinedLower.contains(it) }
         val hasExplicitOfferCue = lowerLines.any {
             it == "match" || it.startsWith("match ") || it.contains("exclusive") ||

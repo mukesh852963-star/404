@@ -149,12 +149,16 @@ class OverlayService : Service() {
                     val sh = dm.heightPixels
                     val vw = if (view.width > 0) view.width else (44 * dm.density).toInt()
                     val vh = if (view.height > 0) view.height else (28 * dm.density).toInt()
+                    val density = dm.density
+                    val topInset = (resources.getIdentifier("status_bar_height", "dimen", "android")
+                        .takeIf { it > 0 }?.let { resources.getDimensionPixelSize(it) } ?: (24 * density).toInt()) + (14 * density).toInt()
+                    val navInset = (resources.getIdentifier("navigation_bar_height", "dimen", "android")
+                        .takeIf { it > 0 }?.let { resources.getDimensionPixelSize(it) } ?: (48 * density).toInt()) + (28 * density).toInt()
                     val marginX = (sw * 0.035f).toInt()
-                    val marginY = (sh * 0.20f).toInt()
                     val minX = marginX
                     val maxX = (sw - vw - marginX).coerceAtLeast(minX)
-                    val minY = marginY
-                    val maxY = (sh - vh - marginY).coerceAtLeast(minY)
+                    val minY = topInset.coerceAtMost((sh * 0.12f).toInt()).coerceAtLeast((16 * density).toInt())
+                    val maxY = (sh - vh - navInset).coerceAtLeast(minY)
                     params.x = (initialX + (event.rawX - initialTouchX).toInt()).coerceIn(minX, maxX)
                     params.y = (initialY + (event.rawY - initialTouchY).toInt()).coerceIn(minY, maxY)
                     try {
@@ -215,7 +219,7 @@ class OverlayService : Service() {
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
-            y = (sh * 0.84f).toInt()
+            y = (sh * 0.74f).toInt()
         }
         try {
             windowManager?.addView(tv, lp)
@@ -225,7 +229,7 @@ class OverlayService : Service() {
     }
 
     private fun updateTrashTargetVisibility(centerY: Int, sh: Int, sw: Int) {
-        if (centerY < (sh * 0.62f).toInt()) {
+        if (centerY < (sh * 0.54f).toInt()) {
             hideTrashTarget()
             return
         }
@@ -240,12 +244,17 @@ class OverlayService : Service() {
         if (tv.visibility != View.VISIBLE) return false
         val loc = IntArray(2)
         tv.getLocationOnScreen(loc)
-        val cx = params.x + view.width / 2f
-        val cy = params.y + view.height / 2f
-        val left = loc[0] - 48f
-        val right = loc[0] + tv.width + 48f
-        val top = loc[1] - 48f
-        val bottom = loc[1] + tv.height + 48f
+        val vLoc = IntArray(2)
+        view.getLocationOnScreen(vLoc)
+        val vw = if (view.width > 0) view.width else (44 * resources.displayMetrics.density).toInt()
+        val vh = if (view.height > 0) view.height else (28 * resources.displayMetrics.density).toInt()
+        val cx = (if (vLoc[0] != 0 || vLoc[1] != 0) vLoc[0] else params.x) + vw / 2f
+        val cy = (if (vLoc[0] != 0 || vLoc[1] != 0) vLoc[1] else params.y) + vh / 2f
+        val pad = (36 * resources.displayMetrics.density)
+        val left = loc[0] - pad
+        val right = loc[0] + tv.width + pad
+        val top = loc[1] - pad
+        val bottom = loc[1] + tv.height + pad
         return cx in left..right && cy in top..bottom
     }
 
