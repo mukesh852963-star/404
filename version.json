@@ -1,7 +1,7 @@
 {
-  "latestVersionCode": 68,
-  "latestVersionName": "1.68",
+  "latestVersionCode": 69,
+  "latestVersionName": "1.69",
   "releaseTimestampMs": 1797667218175,
-  "apkUrl": "https://github.com/mukesh852963-star/404/releases/download/v1.68/app-debug.apk",
-  "releaseNotes": "Version 1.68: Uber-only shade guard refinement; Rapido, Ola, and service routing untouched."
+  "apkUrl": "https://github.com/mukesh852963-star/404/releases/download/v1.69/app-debug.apk",
+  "releaseNotes": "Version 1.69: Uber-only shade guard refinement; Rapido, Ola, and service routing untouched."
 }

@@ -233,6 +233,18 @@ class BookingAccessibilityService : AccessibilityService() {
             val prevMs = perAppProcessing[appKey] ?: 0L
             if (nowMs - prevMs < 400L) return
             perAppProcessing[appKey] = nowMs
+            val olaRawText = buildString {
+                if (appKey.contains("ola")) {
+                    val t = mutableListOf<String>()
+                    try { collectNodeTexts(root, t) } catch (_: Throwable) { }
+                    append(t.joinToString(" "))
+                }
+            }
+            if (appKey.contains("ola") && shouldFastRejectOlaLateAccept(booking, olaRawText)) {
+                val msFast = String.format(Locale.US, "%.2f", (System.nanoTime() - t0) / 1_000_000.0)
+                saveLog(booking, false, "Miss (${msFast}ms - Ola no-recharge/plan guard)")
+                return
+            }
             val clicked = findAndClickRecursive(root, ACCEPT_PATTERN)
             val confirmed = clicked && verifyRideConfirmedAfterClick(booking)
             val ms = String.format(Locale.US, "%.2f", (System.nanoTime() - t0) / 1_000_000.0)
@@ -269,12 +281,23 @@ class BookingAccessibilityService : AccessibilityService() {
                 val okLabel = "Accept (${ms}ms)"
                 saveLog(booking, true, okLabel)
             } else {
-                val failLabel = "Miss (${ms}ms)"
-                saveLog(booking, false, failLabel)
+                val missReason = when {
+                    appKey.contains("ola") && !clicked -> "Miss (${ms}ms - Ola buffer/button not ready)"
+                    !clicked -> "Miss (${ms}ms - ride removed during buffer)"
+                    else -> "Miss (${ms}ms - unconfirmed after tap)"
+                }
+                saveLog(booking, false, missReason)
             }
         } finally {
             st.busy.set(false)
         }
+    }
+
+    private fun shouldFastRejectOlaLateAccept(booking: ParsedBooking, text: String): Boolean {
+        if (!booking.appName.lowercase().contains("ola")) return false
+        val l = text.lowercase(Locale.US)
+        val noRechargeSignals = listOf("recharge", "top up", "low balance", "insufficient", "wallet")
+        return noRechargeSignals.any { l.contains(it) }
     }
 
     private fun verifyRideConfirmedAfterClick(booking: ParsedBooking): Boolean {
@@ -302,6 +325,11 @@ class BookingAccessibilityService : AccessibilityService() {
             }
             if (texts.isEmpty()) continue
             val joined = texts.joinToString(" ").lowercase(Locale.US)
+            val successMarkers = listOf(
+                "navigate to pickup", "pickup in", "enter otp", "otp",
+                "start ride", "trip started", "ride accepted", "drop off", "arriving"
+            )
+            if (successMarkers.any { joined.contains(it) }) return true
             if (failMarkers.any { joined.contains(it) }) return false
             if (confirmMarkers.any { joined.contains(it) }) return true
             if (loadingMarkers.any { joined.contains(it) }) continue
