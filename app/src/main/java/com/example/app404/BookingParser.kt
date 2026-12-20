@@ -56,7 +56,7 @@ class BookingParser {
             }
         }
         val allKm = extractAllDistancesKm(lines)
-        val (pickupKm, tripKm) = resolvePickupAndTripKm(lines, allKm)
+        val (pickupKm, tripKm) = resolvePickupAndTripKm(activeLines, allKm)
         if (totalFare == null && pickupKm == 0.0 && tripKm == 0.0) return null
 
         val commonNoise = setOf(
@@ -151,6 +151,21 @@ class BookingParser {
             it.contains("min away") || it.contains("mins away") ||
             Regex("""\b[0-9]+(?:\.[0-9]+)?\s*(?:km|m)\b""").containsMatchIn(it)
         }
+        // UBER_V160_CARD_ISOLATION: if dashboard noise is mixed with a mini-window offer, keep only offer/metric lines
+        val effectiveLines: List<String> = if (hasDashboardNoise && (hasExplicitOfferCue || hasPositiveFareCue || hasMiniCardCue)) {
+            val filtered = lines.filter { ln ->
+                val l = ln.trim().lowercase()
+                val isNoise = homeDashboardMarkers.any { l.contains(it) } ||
+                    l == "home" || l == "today" || l == "₹0.00" || l == "0" ||
+                    l == "preferences" || l == "recommended for you" || l == "agenda" ||
+                    l == "later today" || l == "earnings" || l == "menu" || l == "inbox"
+                !isNoise
+            }
+            if (filtered.isNotEmpty()) filtered else lines
+        } else {
+            lines
+        }
+        val activeLines = effectiveLines
         if (hasDashboardNoise && !hasExplicitOfferCue && !hasPositiveFareCue && !hasMiniCardCue) return null
 
         var (totalFare, extraAmt) = extractFareBreakdown(lines)

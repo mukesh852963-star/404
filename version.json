@@ -1,7 +1,7 @@
 {
-  "latestVersionCode": 59,
-  "latestVersionName": "1.59",
+  "latestVersionCode": 60,
+  "latestVersionName": "1.60",
   "releaseTimestampMs": 1797667218175,
-  "apkUrl": "https://github.com/mukesh852963-star/404/releases/download/v1.59/app-debug.apk",
-  "releaseNotes": "Version 1.59: Restore safe matching and fallback in isAppEnabledCached so Rapido and Ola are not blocked by strict else->false."
+  "apkUrl": "https://github.com/mukesh852963-star/404/releases/download/v1.60/app-debug.apk",
+  "releaseNotes": "Version 1.60: Uber mini-window card isolation without touching Rapido, Ola, or Room v2."
 }
