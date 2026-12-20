@@ -1,7 +1,7 @@
 {
-  "latestVersionCode": 60,
-  "latestVersionName": "1.60",
+  "latestVersionCode": 61,
+  "latestVersionName": "1.61",
   "releaseTimestampMs": 1797667218175,
-  "apkUrl": "https://github.com/mukesh852963-star/404/releases/download/v1.60/app-debug.apk",
-  "releaseNotes": "Version 1.60: Uber mini-window card isolation without touching Rapido, Ola, or Room v2."
+  "apkUrl": "https://github.com/mukesh852963-star/404/releases/download/v1.61/app-debug.apk",
+  "releaseNotes": "Version 1.61: 20% smaller floating bubble, 20% bottom margin, trash-box drop dismiss only."
 }

@@ -32,6 +32,8 @@ class OverlayService : Service() {
 
     private var windowManager: WindowManager? = null
     private var overlayView: View? = null
+    private var trashView: TextView? = null
+    private var trashParams: WindowManager.LayoutParams? = null
     private var finishMenuVisible = false
     private val prefs by lazy { RulesPrefs.create(this) }
     private val shizukuEngine by lazy { ShizukuEngine(this) }
@@ -148,7 +150,7 @@ class OverlayService : Service() {
                     val vw = if (view.width > 0) view.width else (44 * dm.density).toInt()
                     val vh = if (view.height > 0) view.height else (28 * dm.density).toInt()
                     val marginX = (sw * 0.035f).toInt()
-                    val marginY = (sh * 0.06f).toInt()
+                    val marginY = (sh * 0.20f).toInt()
                     val minX = marginX
                     val maxX = (sw - vw - marginX).coerceAtLeast(minX)
                     val minY = marginY
@@ -158,6 +160,7 @@ class OverlayService : Service() {
                     try {
                         windowManager?.updateViewLayout(view, params)
                     } catch (_: Exception) { }
+                    updateTrashTargetVisibility(params.y + vh / 2, sh, sw)
                     true
                 }
                 MotionEvent.ACTION_UP -> {
@@ -166,8 +169,9 @@ class OverlayService : Service() {
                     val dx = abs(event.rawX - initialTouchX)
                     val dy = abs(event.rawY - initialTouchY)
                     val elapsed = System.currentTimeMillis() - downTime
-                    val draggedDownToDismiss = (event.rawY - initialTouchY) > (140f * dm.density) && params.y > (sh * 0.76f).toInt()
-                    if (draggedDownToDismiss) {
+                    val droppedOnTrash = isDroppedOnTrash(view, params)
+                    hideTrashTarget()
+                    if (droppedOnTrash) {
                         try {
                             overlayView?.let { windowManager?.removeViewImmediate(it) }
                         } catch (_: Exception) {
@@ -182,6 +186,74 @@ class OverlayService : Service() {
                 }
                 else -> false
             }
+        }
+    }
+
+
+    private fun ensureTrashTarget(sw: Int, sh: Int) {
+        if (trashView != null) return
+        val tv = TextView(this).apply {
+            text = "🗑"
+            textSize = 20f
+            setTextColor(Color.WHITE)
+            setPadding(28, 14, 28, 14)
+            background = GradientDrawable().apply {
+                cornerRadius = 40f
+                setColor(Color.parseColor("#991B1B"))
+                setStroke(3, Color.parseColor("#FCA5A5"))
+            }
+            visibility = View.GONE
+        }
+        val lp = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
+                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+            else
+                WindowManager.LayoutParams.TYPE_PHONE,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+            y = (sh * 0.84f).toInt()
+        }
+        try {
+            windowManager?.addView(tv, lp)
+            trashView = tv
+            trashParams = lp
+        } catch (_: Exception) { }
+    }
+
+    private fun updateTrashTargetVisibility(centerY: Int, sh: Int, sw: Int) {
+        if (centerY < (sh * 0.62f).toInt()) {
+            hideTrashTarget()
+            return
+        }
+        ensureTrashTarget(sw, sh)
+        trashView?.let { tv ->
+            if (tv.visibility != View.VISIBLE) tv.visibility = View.VISIBLE
+        }
+    }
+
+    private fun isDroppedOnTrash(view: View, params: WindowManager.LayoutParams): Boolean {
+        val tv = trashView ?: return false
+        if (tv.visibility != View.VISIBLE) return false
+        val loc = IntArray(2)
+        tv.getLocationOnScreen(loc)
+        val cx = params.x + view.width / 2f
+        val cy = params.y + view.height / 2f
+        val left = loc[0] - 48f
+        val right = loc[0] + tv.width + 48f
+        val top = loc[1] - 48f
+        val bottom = loc[1] + tv.height + 48f
+        return cx in left..right && cy in top..bottom
+    }
+
+    private fun hideTrashTarget() {
+        trashView?.let { tv ->
+            try {
+                if (tv.visibility != View.GONE) tv.visibility = View.GONE
+            } catch (_: Exception) { }
         }
     }
 

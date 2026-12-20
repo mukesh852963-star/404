@@ -14,13 +14,13 @@
         android:elevation="6dp"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingHorizontal="8dp"
-        android:paddingVertical="3dp">
+        android:paddingHorizontal="6dp"
+        android:paddingVertical="2dp">
 
         <ImageView
             android:id="@+id/iv_overlay_lock_icon"
-            android:layout_width="12dp"
-            android:layout_height="12dp"
+            android:layout_width="10dp"
+            android:layout_height="10dp"
             android:layout_marginEnd="3dp"
             android:contentDescription="On Trip Lock"
             android:src="@android:drawable/ic_lock_lock"
@@ -36,7 +36,7 @@
             android:singleLine="true"
             android:text="OFF"
             android:textColor="#D97706"
-            android:textSize="11sp"
+            android:textSize="9sp"
             android:textStyle="bold" />
     </LinearLayout>
 
@@ -50,7 +50,7 @@
         android:paddingVertical="4dp"
         android:text="Finish Trip"
         android:textColor="#FFFFFF"
-        android:textSize="11sp"
+        android:textSize="9sp"
         android:textStyle="bold"
         android:visibility="gone" />
 
