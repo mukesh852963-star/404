@@ -259,30 +259,48 @@ object UpdateManager {
         }
 
         try {
-            Toast.makeText(context, "Downloading new 404 update...", Toast.LENGTH_LONG).show()
+            val fileName = "app404_update.apk"
+            try {
+                val existing = java.io.File(
+                    Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
+                    fileName
+                )
+                if (existing.exists()) existing.delete()
+            } catch (_: Throwable) { }
+
             val dm = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
             val req = DownloadManager.Request(Uri.parse(url))
                 .setTitle("404 App Update")
                 .setDescription("Downloading latest version...")
                 .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-                .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, "app404_update.apk")
+                .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, fileName)
                 .setAllowedOverMetered(true)
 
-            val downloadId = dm.enqueue(req)
             val appCtx = context.applicationContext
+            var downloadId = -1L
 
             val receiver = object : BroadcastReceiver() {
                 override fun onReceive(ctx: Context, intent: Intent) {
                     val id = intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1L)
-                    if (id == downloadId) {
+                    if (downloadId != -1L && id == downloadId) {
                         try { appCtx.unregisterReceiver(this) } catch (_: Throwable) { }
-                        val apkUri = dm.getUriForDownloadedFile(downloadId)
-                        if (apkUri != null) {
-                            val installIntent = Intent(Intent.ACTION_VIEW).apply {
-                                setDataAndType(apkUri, "application/vnd.android.package-archive")
-                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        try {
+                            val apkUri = dm.getUriForDownloadedFile(downloadId)
+                            if (apkUri != null) {
+                                val installIntent = Intent(Intent.ACTION_VIEW).apply {
+                                    setDataAndType(apkUri, "application/vnd.android.package-archive")
+                                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                }
+                                appCtx.startActivity(installIntent)
+                            } else {
+                                mainHandler.post {
+                                    Toast.makeText(appCtx, "Update downloaded; open Downloads to install.", Toast.LENGTH_LONG).show()
+                                }
                             }
-                            appCtx.startActivity(installIntent)
+                        } catch (installErr: Throwable) {
+                            mainHandler.post {
+                                Toast.makeText(appCtx, "Install launch failed: ${installErr.message}", Toast.LENGTH_LONG).show()
+                            }
                         }
                     }
                 }
@@ -294,12 +312,23 @@ object UpdateManager {
                 @Suppress("DEPRECATION")
                 appCtx.registerReceiver(receiver, IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE))
             }
+
+            downloadId = dm.enqueue(req)
+            Toast.makeText(context, "Downloading new 404 update...", Toast.LENGTH_LONG).show()
         } catch (t: Throwable) {
-            // Fallback to browser if DownloadManager blocked
-            val browser = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            mainHandler.post {
+                Toast.makeText(context, "Download failed (${t.javaClass.simpleName}): opening browser...", Toast.LENGTH_LONG).show()
             }
-            context.startActivity(browser)
+            try {
+                val browser = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                context.startActivity(browser)
+            } catch (_: Throwable) {
+                mainHandler.post {
+                    Toast.makeText(context, "Update failed: check internet or APK URL.", Toast.LENGTH_LONG).show()
+                }
+            }
         }
     }
 }
