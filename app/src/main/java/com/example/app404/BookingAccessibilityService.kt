@@ -768,10 +768,10 @@ class BookingAccessibilityService : AccessibilityService() {
     }
 
     private fun waitAfterActivatePlan50Ms() {
-        val minDelayNs = 200_000_000L
+        val minDelayNs = 250_000_000L
         val clickDoneNs = System.nanoTime()
         try {
-            Thread.sleep(200L)
+            Thread.sleep(250L)
         } catch (_: InterruptedException) { }
         while ((System.nanoTime() - clickDoneNs) < minDelayNs) {
             Thread.yield()

@@ -1,7 +1,7 @@
 {
-  "latestVersionCode": 73,
-  "latestVersionName": "1.73",
+  "latestVersionCode": 74,
+  "latestVersionName": "1.74",
   "releaseTimestampMs": 1797667218175,
-  "apkUrl": "https://github.com/mukesh852963-star/404/releases/download/v1.73/app-debug.apk",
-  "releaseNotes": "Version 1.73: 19f7297 tap/18km sync, single 200ms wait, Rate20 bypass preserved, regex/version optimizations."
+  "apkUrl": "https://github.com/mukesh852963-star/404/releases/download/v1.74/app-debug.apk",
+  "releaseNotes": "Version 1.74: Activate Plan post-click wait updated from 200ms to 250ms; rules and Rate20 bypass unchanged."
 }
