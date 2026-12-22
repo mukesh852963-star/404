@@ -379,7 +379,11 @@ class BookingParser {
             val lower = line.lowercase()
 
             val isTotalSummaryLine = lower.contains("total") || lower.contains("net fare")
-            val isExtraLine = !isTotalSummaryLine && (
+            val isCustomerAddedExtraLine = !isTotalSummaryLine && (
+                lower.contains("customer added") ||
+                    (lower.contains("customer") && lower.contains("extra"))
+            )
+            val isExtraLine = !isTotalSummaryLine && !isCustomerAddedExtraLine && (
                 lower.startsWith("+") ||
                     lower.contains("tip") ||
                     lower.contains("extra") ||
@@ -389,7 +393,9 @@ class BookingParser {
                     lower.contains("surcharge")
             )
 
-            if (isExtraLine) {
+            if (isCustomerAddedExtraLine) {
+                continue
+            } else if (isExtraLine) {
                 var lineExtra: Double? = null
                 val pm = plusAmountRegex.find(line)
                 if (pm != null) {

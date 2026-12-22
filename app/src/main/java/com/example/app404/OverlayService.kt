@@ -73,6 +73,32 @@ class OverlayService : Service() {
         return START_STICKY
     }
 
+    private fun clampBubbleToBottomMargin(view: View, params: WindowManager.LayoutParams) {
+        val dm = resources.displayMetrics
+        val viewH = if (view.height > 0) view.height else params.height.coerceAtLeast(0)
+        val maxBottomY = (dm.heightPixels * 0.85f).toInt()
+        val maxY = (maxBottomY - viewH).coerceAtLeast(0)
+        val minY = (dm.heightPixels * 0.04f).toInt()
+        params.y = params.y.coerceIn(minY, maxY)
+    }
+
+    private fun fitBubbleToText(view: View, params: WindowManager.LayoutParams) {
+        params.width = WindowManager.LayoutParams.WRAP_CONTENT
+        params.height = WindowManager.LayoutParams.WRAP_CONTENT
+        view.measure(
+            View.MeasureSpec.makeMeasureSpec(resources.displayMetrics.widthPixels, View.MeasureSpec.AT_MOST),
+            View.MeasureSpec.makeMeasureSpec(resources.displayMetrics.heightPixels, View.MeasureSpec.AT_MOST)
+        )
+        val padH = (resources.displayMetrics.density * 8f).toInt()
+        val padV = (resources.displayMetrics.density * 5f).toInt()
+        if (view is android.widget.TextView) {
+            view.minWidth = 0
+            view.minimumWidth = 0
+            view.setPadding(padH, padV, padH, padV)
+        }
+        clampBubbleToBottomMargin(view, params)
+    }
+
     private fun createOverlay() {
         if (overlayView != null) return
         windowManager = getSystemService(Context.WINDOW_SERVICE) as WindowManager
@@ -93,6 +119,7 @@ class OverlayService : Service() {
         params.gravity = Gravity.TOP or Gravity.START
         params.x = (resources.displayMetrics.widthPixels * 0.02f).toInt()
         params.y = (resources.displayMetrics.heightPixels * 0.18f).toInt()
+        fitBubbleToText(view, params)
         windowManager?.addView(view, params)
 
         setupDragAndTap(view, params)
@@ -167,6 +194,7 @@ class OverlayService : Service() {
     }
 
     private fun updateOverlayState() {
+        val v = overlayView; val lp = v?.layoutParams as? WindowManager.LayoutParams; if (v != null && lp != null) { fitBubbleToText(v, lp); try { windowManager?.updateViewLayout(v, lp) } catch (_: Throwable) {} }
         val view = overlayView ?: return
         val tv = view.findViewById<TextView>(R.id.tv_overlay_state) ?: return
         val permOk = isAccessibilityGranted()
