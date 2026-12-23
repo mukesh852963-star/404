@@ -363,39 +363,16 @@ class BookingAccessibilityService : AccessibilityService() {
             }
         }
         val queued = try {
-            dispatchGesture(gesture, trackedCb, gestureHandler)
+            dispatchGesture(gesture, null, gestureHandler)
         } catch (_: Throwable) {
             false
         }
-        if (!queued) {
-            if (nodeOk && fallbackFired.compareAndSet(false, true)) {
-                val okClick = try {
-                    fallbackNode!!.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK)
-                } catch (_: Throwable) { false }
-                inFlightUntil = 0L
-                return okClick
-            }
-            inFlightUntil = 0L
-            return false
+        if (!queued && nodeOk) {
+            return try {
+                fallbackNode!!.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK)
+            } catch (_: Throwable) { false }
         }
-        if (android.os.Looper.myLooper() != android.os.Looper.getMainLooper()) {
-            try { doneLatch.await(450L, java.util.concurrent.TimeUnit.MILLISECONDS) } catch (_: Throwable) { }
-            return gestureOk.get()
-        }
-        if (gestureHandler.looper == android.os.Looper.getMainLooper()) {
-            lastClickFailReason = "ACTIVATE_PLAN_GESTURE_DISPATCHED"
-            return true
-        }
-        val completedWait = try {
-            doneLatch.await(450L, java.util.concurrent.TimeUnit.MILLISECONDS)
-        } catch (_: Throwable) { false }
-        if (!completedWait) {
-            lastClickFailReason = "Gesture callback timeout (450ms)"
-            return false
-        }
-        val ok = gestureOk.get()
-        if (!ok) lastClickFailReason = "Gesture cancelled & fallback failed"
-        return ok
+        return queued
     }
 
     private fun tapRandomHumanPointWithFallback(
@@ -536,84 +513,17 @@ class BookingAccessibilityService : AccessibilityService() {
         val isBoost = prefs.allowPostServer()
         val delay = if (isBoost) Random.nextLong(10L, 21L) else Random.nextLong(delayRangeMs.first, delayRangeMs.last + 1)
         val dur = Random.nextLong(15L, 26L)
-        val confirmed = java.util.concurrent.atomic.AtomicBoolean(false)
-        val latch = java.util.concurrent.CountDownLatch(1)
-        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
-            try {
-                val liveRoot = rootInActiveWindow ?: root
-                val liveNode = findClickableAcceptNode(liveRoot, label) ?: targetNode
-                if (!liveNode.isVisibleToUser || !liveNode.isEnabled) {
-                    latch.countDown()
-                    return@postDelayed
-                }
-                val liveRect = Rect(); liveNode.getBoundsInScreen(liveRect)
-                if (liveRect.width() <= 4 || liveRect.height() <= 4) {
-                    latch.countDown()
-                    return@postDelayed
-                }
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                    val fallbackDone = java.util.concurrent.atomic.AtomicBoolean(false)
-                    val cb = object : AccessibilityService.GestureResultCallback() {
-                        override fun onCompleted(gestureDescription: GestureDescription?) {
-                            confirmed.set(true)
-                            latch.countDown()
-                        }
-                        override fun onCancelled(gestureDescription: GestureDescription?) {
-                            if (liveNode.isVisibleToUser && liveNode.isEnabled && fallbackDone.compareAndSet(false, true)) {
-                                try { liveNode.performAction(AccessibilityNodeInfo.ACTION_CLICK) } catch (_: Throwable) { }
-                            }
-                            confirmed.set(false)
-                            lastClickFailReason = "Thumb tap cancelled (fallback ACTION_CLICK unconfirmed)"
-                            latch.countDown()
-                        }
-                    }
-                    val ok = dispatchGesture(buildThumbImpressionGesture(liveRect, dur), cb, gestureHandler)
-                    if (!ok) {
-                        if (liveNode.isVisibleToUser && liveNode.isEnabled && fallbackDone.compareAndSet(false, true)) {
-                                try { liveNode.performAction(AccessibilityNodeInfo.ACTION_CLICK) } catch (_: Throwable) { }
-                            }
-                            confirmed.set(false)
-                            lastClickFailReason = "Thumb tap cancelled (fallback ACTION_CLICK unconfirmed)"
-                        latch.countDown()
-                    }
-                } else {
-                    try { liveNode.performAction(AccessibilityNodeInfo.ACTION_CLICK) } catch (_: Throwable) { }
-                    confirmed.set(false)
-                    lastClickFailReason = "Thumb tap node unavailable (fallback ACTION_CLICK unconfirmed)"
-                    latch.countDown()
-                }
-            } catch (_: Throwable) {
-                try { targetNode.performAction(AccessibilityNodeInfo.ACTION_CLICK) } catch (_: Throwable) { }
-                confirmed.set(false)
-                lastClickFailReason = "Thumb tap exception (fallback ACTION_CLICK unconfirmed)"
-                latch.countDown()
+        val ok = try {
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.N) {
+                dispatchGesture(buildThumbImpressionGesture(rect, dur), null, gestureHandler)
+            } else {
+                targetNode.performAction(AccessibilityNodeInfo.ACTION_CLICK)
             }
-        }, delay)
-        val waitMs = delay + 450L
-        if (android.os.Looper.myLooper() != android.os.Looper.getMainLooper()) {
-            try { latch.await(waitMs, java.util.concurrent.TimeUnit.MILLISECONDS) } catch (_: Throwable) { }
-            return confirmed.get()
+        } catch (_: Throwable) {
+            try { targetNode.performAction(AccessibilityNodeInfo.ACTION_CLICK) } catch (_: Throwable) { false }
         }
-        if (gestureHandler.looper == android.os.Looper.getMainLooper()) {
-            lastClickFailReason = "ACCEPT_GESTURE_DISPATCHED"
-            return true
-        }
-        if (gestureHandler.looper == android.os.Looper.getMainLooper()) {
-            lastClickFailReason = "ACCEPT_GESTURE_DISPATCHED"
-            return true
-        }
-        val completedWait = try {
-            latch.await(waitMs, java.util.concurrent.TimeUnit.MILLISECONDS)
-        } catch (_: Throwable) { false }
-        if (!completedWait) {
-            lastClickFailReason = "Accept gesture timeout (${waitMs}ms)"
-            return false
-        }
-        val ok = confirmed.get()
-        if (!ok) lastClickFailReason = if (targetNode == null) "ACCEPT_TARGET_ABSENT" else "ACCEPT_GESTURE_CANCELLED_OR_FAILED"
         return ok
     }
-
     private fun findClickableAcceptNode(node: AccessibilityNodeInfo, label: String?): AccessibilityNodeInfo? {
         val own = (node.text?.toString() ?: node.contentDescription?.toString() ?: "").trim()
         if (own.isNotEmpty()) {
@@ -852,9 +762,9 @@ class BookingAccessibilityService : AccessibilityService() {
             if (b != null) {
                 val actReason = lastActivateFailReason
                 if (isMonitorMode) {
-                    saveLog(b, false, "Monitored match: $actReason (${ms}ms)")
+                    saveLog(b, false, "Monitored match | t0->act: ${lastActivateClickMs ?: "0.00"}ms | wait: 250ms | total: ${ms}ms")
                 } else {
-                    saveLog(b, false, "Declined: $actReason (${ms}ms)")
+                    saveLog(b, false, "Act click | t0->act: ${lastActivateClickMs ?: "0.00"}ms | wait: 250ms | total: ${ms}ms")
                 }
             }
             return false
@@ -889,6 +799,6 @@ class BookingAccessibilityService : AccessibilityService() {
         }
         waitAfterActivatePlan250Ms()
         val msStr = String.format(Locale.US, "%.2fms", (System.nanoTime() - startNs) / 1_000_000.0)
-        saveLog(booking, false, "Monitored match: $lastActivateFailReason ($msStr)")
+        saveLog(booking, false, "Monitored match | t0->act: ${lastActivateClickMs ?: "0.00"}ms | wait: 250ms | total: $msStr")
     }
 }
