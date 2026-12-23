@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:accessibilityEventTypes="typeWindowContentChanged|typeWindowStateChanged"
+    android:accessibilityFeedbackType="feedbackGeneric"
+    android:accessibilityFlags="flagDefault|flagReportViewIds|flagRetrieveInteractiveWindows"
+    android:canPerformGestures="true"
+    android:canRetrieveWindowContent="true"
+    android:description="@string/app_name"
+    android:notificationTimeout="10"
+    android:packageNames="com.rapido.rider,com.rapido.captain,com.ubercab.driver,com.olacabs.oladriver,com.olacabs.customer,com.porter.driver,com.mobikwik_new,com.phonepe.app,net.one97.paytm,com.google.android.apps.nbu.paisa.user,in.org.npci.upiapp,com.csam.icici.bank.imobile,com.sbi.lotusintouch,com.snapwork.hdfc,com.axis.mobile,com.msf.kbank.mobile,com.dreamplug.androidapp" />

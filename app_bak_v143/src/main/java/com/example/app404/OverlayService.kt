@@ -1,0 +1,240 @@
+package com.example.app404
+
+import android.accessibilityservice.AccessibilityServiceInfo
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
+import android.graphics.PixelFormat
+import android.os.Build
+import android.os.Handler
+import android.os.IBinder
+import android.os.Looper
+import android.provider.Settings
+import android.text.TextUtils
+import android.view.Gravity
+import android.view.LayoutInflater
+import android.view.MotionEvent
+import android.view.View
+import android.view.WindowManager
+import android.view.accessibility.AccessibilityManager
+import android.widget.TextView
+import android.widget.Toast
+import androidx.core.app.NotificationCompat
+import kotlin.math.abs
+
+class OverlayService : Service() {
+
+    private var windowManager: WindowManager? = null
+    private var overlayView: View? = null
+    private val prefs by lazy { RulesPrefs.create(this) }
+    private val shizukuEngine by lazy { ShizukuEngine(this) }
+    private val handler = Handler(Looper.getMainLooper())
+
+    private val refreshRunnable = object : Runnable {
+        override fun run() {
+            updateOverlayState()
+            handler.postDelayed(this, 1000L)
+        }
+    }
+
+        private fun applyBubbleStyle(view: android.widget.TextView?, label: String, fillHex: String, strokeHex: String, textHex: String = "#FFFFFF") {
+        val tv = view ?: return
+        tv.text = label
+        tv.setTextColor(Color.parseColor(textHex))
+        val density = resources.displayMetrics.density
+        val bg = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(Color.parseColor(fillHex))
+            setStroke((2.5f * density).toInt(), Color.parseColor(strokeHex))
+        }
+        tv.background = bg
+    }
+
+    override fun onCreate() {
+        UpdateManager.checkInBackground(this)
+        if (UpdateManager.isExpiredLockout(this)) { stopSelf(); return }
+        super.onCreate()
+        startForegroundServiceWithNotification()
+        if (Settings.canDrawOverlays(this)) {
+            createOverlay()
+            shizukuEngine.start()
+            handler.post(refreshRunnable)
+        } else {
+            stopSelf()
+        }
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        updateOverlayState()
+        return START_STICKY
+    }
+
+    private fun createOverlay() {
+        if (overlayView != null) return
+        windowManager = getSystemService(Context.WINDOW_SERVICE) as WindowManager
+        val inflater = getSystemService(Context.LAYOUT_INFLATER_SERVICE) as LayoutInflater
+        val view = inflater.inflate(R.layout.layout_floating_overlay, null)
+        overlayView = view
+
+        val params = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
+                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+            else
+                WindowManager.LayoutParams.TYPE_PHONE,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+            PixelFormat.TRANSLUCENT
+        )
+        params.gravity = Gravity.TOP or Gravity.START
+        params.x = (resources.displayMetrics.widthPixels * 0.02f).toInt()
+        params.y = (resources.displayMetrics.heightPixels * 0.18f).toInt()
+        windowManager?.addView(view, params)
+
+        setupDragAndTap(view, params)
+        updateOverlayState()
+    }
+
+    private fun setupDragAndTap(view: View, params: WindowManager.LayoutParams) {
+        var initialX = 0
+        var initialY = 0
+        var initialTouchX = 0f
+        var initialTouchY = 0f
+        var downTime = 0L
+
+        view.setOnTouchListener { _, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    initialX = params.x
+                    initialY = params.y
+                    initialTouchX = event.rawX
+                    initialTouchY = event.rawY
+                    downTime = System.currentTimeMillis()
+                    true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val dm = resources.displayMetrics
+                    val sw = dm.widthPixels
+                    val sh = dm.heightPixels
+                    val vw = if (view.width > 0) view.width else (56 * dm.density).toInt()
+                    val vh = if (view.height > 0) view.height else (56 * dm.density).toInt()
+                    val minX = (sw * 0.02f).toInt()
+                    val maxX = (sw - vw - (sw * 0.02f).toInt()).coerceAtLeast(minX)
+                    val minY = (sh * 0.05f).toInt()
+                    val maxY = (sh - vh - (sh * 0.05f).toInt()).coerceAtLeast(minY)
+                    params.x = (initialX + (event.rawX - initialTouchX).toInt()).coerceIn(minX, maxX)
+                    params.y = (initialY + (event.rawY - initialTouchY).toInt()).coerceIn(minY, maxY)
+                    try {
+                        windowManager?.updateViewLayout(view, params)
+                    } catch (_: Exception) { }
+                    true
+                }
+                MotionEvent.ACTION_UP -> {
+                    val dx = abs(event.rawX - initialTouchX)
+                    val dy = abs(event.rawY - initialTouchY)
+                    val elapsed = System.currentTimeMillis() - downTime
+                    if (dx < 18f && dy < 18f && elapsed < 400L) {
+                        handleBubbleTap()
+                    }
+                    true
+                }
+                else -> false
+            }
+        }
+    }
+
+    private fun handleBubbleTap() {
+        val permOk = isAccessibilityGranted() || ShizukuEngine.isShizukuReady() || ShizukuEngine.isShizukuReady()
+        if (!permOk) {
+            ShizukuEngine.requestPermissionIfNeeded()
+            Toast.makeText(this, "Accessibility permission grant karein", Toast.LENGTH_SHORT).show()
+            val intent = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            startActivity(intent)
+            updateOverlayState()
+            return
+        }
+
+        val next = !prefs.engineEnabled()
+        prefs.saveEngineEnabled(next)
+        updateOverlayState()
+        Toast.makeText(this, if (next) "404 ON" else "404 OFF", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun updateOverlayState() {
+        val view = overlayView ?: return
+        val tv = view.findViewById<TextView>(R.id.tv_overlay_state) ?: return
+        val permOk = isAccessibilityGranted()
+        val engineOn = prefs.engineEnabled()
+        val isMonitor = prefs.serviceMode().equals("monitor", ignoreCase = true)
+        when {
+            !permOk -> { tv.text = "FIX"; tv.setTextColor(Color.parseColor("#FF5F56")) }
+            engineOn && isMonitor -> { tv.text = "WATCH"; tv.setTextColor(Color.parseColor("#38BDF8")) }
+            engineOn -> { tv.text = "ON"; tv.setTextColor(Color.parseColor("#3FB950")) }
+            else -> { tv.text = "OFF"; tv.setTextColor(Color.parseColor("#D97706")) }
+        }
+    }
+
+    private fun isAccessibilityGranted(): Boolean {
+        val am = getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager
+        val list = am?.getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK)
+        if (list != null) {
+            for (info in list) {
+                if (info.resolveInfo?.serviceInfo?.packageName == packageName) return true
+            }
+        }
+        val expected = "$packageName/${BookingAccessibilityService::class.java.name}"
+        val setting = Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: return false
+        val splitter = TextUtils.SimpleStringSplitter(':')
+        splitter.setString(setting)
+        while (splitter.hasNext()) {
+            val comp = splitter.next()
+            if (comp.equals(expected, ignoreCase = true) || comp.startsWith("$packageName/", ignoreCase = true)) {
+                return true
+            }
+        }
+        return false
+    }
+
+    private fun createNotificationChannel(): String {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val channel = NotificationChannel(
+                "overlay_channel",
+                "404 Overlay Service",
+                NotificationManager.IMPORTANCE_LOW
+            )
+            getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
+        }
+        return "overlay_channel"
+    }
+
+    private fun startForegroundServiceWithNotification() {
+        val channelId = createNotificationChannel()
+        val notification = NotificationCompat.Builder(this, channelId)
+            .setContentTitle("404 Active")
+            .setContentText("Floating controller running")
+            .setSmallIcon(android.R.drawable.ic_menu_compass)
+            .setOngoing(true)
+            .build()
+        startForeground(1, notification)
+    }
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onDestroy() {
+        super.onDestroy()
+        shizukuEngine.stop()
+        handler.removeCallbacks(refreshRunnable)
+        overlayView?.let {
+            try {
+                windowManager?.removeView(it)
+            } catch (_: Exception) { }
+        }
+        overlayView = null
+    }
+}

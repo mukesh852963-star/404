@@ -1,0 +1,121 @@
+package com.example.app404
+
+import android.accessibilityservice.AccessibilityServiceInfo
+import android.app.UiAutomation
+import android.graphics.Rect
+import android.hardware.input.InputManager
+import android.os.HandlerThread
+import android.os.Looper
+import android.os.SystemClock
+import android.view.InputDevice
+import android.view.InputEvent
+import android.view.MotionEvent
+import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityNodeInfo
+import java.io.BufferedReader
+import java.io.InputStreamReader
+import java.io.PrintWriter
+import java.net.InetAddress
+import java.net.ServerSocket
+import java.util.concurrent.Executors
+
+object ShizukuDaemon {
+    private val TARGET_PACKAGES = setOf(
+        "com.rapido.rider", "com.rapido.captain",
+        "com.ubercab.driver", "com.porter.driver"
+    )
+    private val ACCEPT_REGEX = Regex("(?i)^(accept|accept ride|confirm|confirm booking|take ride|approve|yes)$")
+    @Volatile private var engineEnabled = true
+    @Volatile private var outWriter: PrintWriter? = null
+
+    @JvmStatic
+    fun main(args: Array<String>) {
+        Looper.prepareMainLooper()
+        val ht = HandlerThread("UiAutoThread").apply { start() }
+        val uiAuto = createUiAutomation(ht.looper) ?: return
+
+        try {
+            uiAuto.serviceInfo = uiAuto.serviceInfo?.apply {
+                eventTypes = AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED or AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
+                flags = AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
+                notificationTimeout = 0L
+            }
+        } catch (_: Throwable) { }
+
+        Executors.newSingleThreadExecutor().execute {
+            try {
+                val server = ServerSocket(40499, 1, InetAddress.getByName("127.0.0.1"))
+                while (true) {
+                    val client = server.accept()
+                    outWriter = PrintWriter(client.getOutputStream(), true)
+                    val reader = BufferedReader(InputStreamReader(client.getInputStream()))
+                    var line: String?
+                    while (reader.readLine().also { line = it } != null) {
+                        val cmd = line ?: continue
+                        when {
+                            cmd == "ACTIVE" -> engineEnabled = true
+                            cmd == "OFF" -> engineEnabled = false
+                            cmd.startsWith("TAP:") -> {
+                                val p = cmd.removePrefix("TAP:").split(",")
+                                if (p.size == 2) injectTap(p[0].toFloat(), p[1].toFloat())
+                            }
+                        }
+                    }
+                }
+            } catch (_: Throwable) { }
+        }
+
+        uiAuto.setOnAccessibilityEventListener { event ->
+            if (!engineEnabled) return@setOnAccessibilityEventListener
+            val pkg = event.packageName?.toString() ?: return@setOnAccessibilityEventListener
+            if (pkg !in TARGET_PACKAGES) return@setOnAccessibilityEventListener
+
+            val root = uiAuto.rootInActiveWindow ?: return@setOnAccessibilityEventListener
+            val lines = ArrayList<String>(24)
+            val rect = Rect()
+            var acceptText: String? = null
+
+            fun walk(node: AccessibilityNodeInfo?) {
+                if (node == null) return
+                val label = (node.text?.toString() ?: node.contentDescription?.toString() ?: "").trim()
+                if (label.isNotEmpty()) {
+                    lines.add(label)
+                    if (acceptText == null && ACCEPT_REGEX.matches(label)) {
+                        node.getBoundsInScreen(rect)
+                        if (!rect.isEmpty) acceptText = label
+                    }
+                }
+                for (i in 0 until node.childCount) walk(node.getChild(i))
+            }
+
+            walk(root)
+            if (acceptText != null && lines.isNotEmpty()) {
+                val joined = lines.joinToString("||")
+                outWriter?.println("EVENT\t$pkg\t$acceptText\t${rect.centerX()}\t${rect.centerY()}\t$joined")
+            }
+        }
+        Looper.loop()
+    }
+
+    private fun createUiAutomation(looper: Looper): UiAutomation? = try {
+        val conn = Class.forName("android.app.UiAutomationConnection").getDeclaredConstructor().newInstance()
+        val iConn = Class.forName("android.app.IUiAutomationConnection")
+        val ctor = UiAutomation::class.java.getDeclaredConstructor(Looper::class.java, iConn).apply { isAccessible = true }
+        val uiAuto = ctor.newInstance(looper, conn)
+        UiAutomation::class.java.getDeclaredMethod("connect").apply { isAccessible = true }.invoke(uiAuto)
+        uiAuto
+    } catch (_: Throwable) { null }
+
+    private fun injectTap(x: Float, y: Float) {
+        try {
+            val now = SystemClock.uptimeMillis()
+            val down = MotionEvent.obtain(now, now, MotionEvent.ACTION_DOWN, x, y, 0).apply { source = InputDevice.SOURCE_TOUCHSCREEN }
+            val up = MotionEvent.obtain(now, now + 8L, MotionEvent.ACTION_UP, x, y, 0).apply { source = InputDevice.SOURCE_TOUCHSCREEN }
+            val im = InputManager::class.java.getDeclaredMethod("getInstance").invoke(null) as InputManager
+            val inject = InputManager::class.java.getMethod("injectInputEvent", InputEvent::class.java, Int::class.javaPrimitiveType)
+            inject.invoke(im, down, 0)
+            inject.invoke(im, up, 0)
+            down.recycle(); up.recycle()
+        } catch (_: Throwable) { }
+    }
+}

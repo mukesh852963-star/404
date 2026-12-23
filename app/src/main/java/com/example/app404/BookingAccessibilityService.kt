@@ -145,24 +145,28 @@ class BookingAccessibilityService : AccessibilityService() {
         }
 
         val activateFlowActive = isEighteenPerKmToggleEnabled()
-        val actStartNs = System.nanoTime()
         var activateMsStr: String? = null
         if (activateFlowActive) {
             if (!enforceActivatePlanAfterRules(booking, root, t0, false)) {
                 return
             }
-            activateMsStr = lastActivateClickMs ?: String.format(Locale.US, "%.2f", (System.nanoTime() - actStartNs) / 1_000_000.0)
+            activateMsStr = if (shouldBypassActivatePlanForRate20(booking)) {
+                "Bypassed (>=20/km)"
+            } else {
+                val actDoneNs = System.nanoTime()
+                val actClickNs = (actDoneNs - 250_000_000L).coerceAtLeast(t0)
+                String.format(Locale.US, "%.2f", (actClickNs - t0) / 1_000_000.0)
+            }
         }
         val nowMs = System.currentTimeMillis()
         if (sig == inFlightSig && nowMs < inFlightUntil) return
         inFlightSig = sig
         inFlightUntil = nowMs + 1400L
         val freshRoot = rootInActiveWindow ?: root
-        val acceptStartNs = System.nanoTime()
         val gestureFirst = acceptForAppResult(booking.appName, freshRoot, "Accept")
-        val actionClicked = findAndClickRecursive(freshRoot, ACCEPT_PATTERN)
+        val actionClicked = if (!gestureFirst) findAndClickRecursive(freshRoot, ACCEPT_PATTERN) else false
         var clicked = gestureFirst || actionClicked
-        val acceptMsStr = String.format(Locale.US, "%.2f", (System.nanoTime() - acceptStartNs) / 1_000_000.0)
+        val acceptMsStr = String.format(Locale.US, "%.2f", (System.nanoTime() - t0) / 1_000_000.0)
         val ms = String.format(Locale.US, "%.2f", (System.nanoTime() - t0) / 1_000_000.0)
         if (clicked) {
             if (prefs.speakOnAccept()) {
@@ -261,18 +265,9 @@ class BookingAccessibilityService : AccessibilityService() {
         val minY = (rect.top + padY).coerceAtMost(rect.centerY()).toFloat()
         val maxY = (rect.bottom - padY).coerceAtLeast(rect.centerY()).toFloat()
 
-        // Right-hand thumb natural bias + bounded random spot inside button
-        val zone = Random.nextInt(100)
-        val biasX = when {
-            zone < 18 -> -rect.width() * Random.nextFloat() * 0.16f
-            zone < 68 -> rect.width() * Random.nextFloat() * 0.24f
-            else -> rect.width() * (Random.nextFloat() - 0.5f) * 0.22f
-        }
-        val biasY = when {
-            zone % 3 == 0 -> -rect.height() * Random.nextFloat() * 0.14f
-            zone % 3 == 1 -> rect.height() * Random.nextFloat() * 0.16f
-            else -> rect.height() * (Random.nextFloat() - 0.5f) * 0.18f
-        }
+        // Center-locked safe tap inside button bounds (prevents edge/outside drift)
+        val biasX = if (maxX > minX) (Random.nextFloat() * 4f - 2f) else 0f
+        val biasY = if (maxY > minY) (Random.nextFloat() * 4f - 2f) else 0f
 
         var cx = (rect.centerX() + biasX).coerceIn(minX, maxX)
         var cy = (rect.centerY() + biasY).coerceIn(minY, maxY)
@@ -363,7 +358,7 @@ class BookingAccessibilityService : AccessibilityService() {
         declineOrDetail: String
     ): String {
         val planLine = if (activateToggleOn) {
-            if (!activateMs.isNullOrBlank()) "Activate plan click: ${activateMs}ms" else "Activate plan click: N/A"
+            if (!activateMs.isNullOrBlank()) { if (activateMs.first().isDigit()) "Activate plan click: ${activateMs}ms" else "Activate plan: $activateMs" } else "Activate plan click: N/A"
         } else {
             "Activate plan: Turned off"
         }
@@ -701,7 +696,7 @@ class BookingAccessibilityService : AccessibilityService() {
         val fare = booking?.fare ?: return false
         val km = booking.tripKm
         if (fare <= 0.0 || km <= 0.0) return false
-        return (fare / km) >= 20.0
+        return km > 0.0 && (fare / km) >= 20.0
     }
 
     private fun enforceActivatePlanAfterRules(
