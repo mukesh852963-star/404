@@ -145,24 +145,22 @@ class BookingAccessibilityService : AccessibilityService() {
         }
 
         val activateFlowActive = isEighteenPerKmToggleEnabled()
-        val actStartNs = System.nanoTime()
         var activateMsStr: String? = null
         if (activateFlowActive) {
             if (!enforceActivatePlanAfterRules(booking, root, t0, false)) {
                 return
             }
-            activateMsStr = lastActivateClickMs ?: String.format(Locale.US, "%.2f", (System.nanoTime() - actStartNs) / 1_000_000.0)
+            activateMsStr = String.format(Locale.US, "%.2f", (System.nanoTime() - t0) / 1_000_000.0)
         }
         val nowMs = System.currentTimeMillis()
         if (sig == inFlightSig && nowMs < inFlightUntil) return
         inFlightSig = sig
         inFlightUntil = nowMs + 1400L
         val freshRoot = rootInActiveWindow ?: root
-        val acceptStartNs = System.nanoTime()
         val gestureFirst = acceptForAppResult(booking.appName, freshRoot, "Accept")
-        val actionClicked = findAndClickRecursive(freshRoot, ACCEPT_PATTERN)
+        val actionClicked = if (!gestureFirst) findAndClickRecursive(freshRoot, ACCEPT_PATTERN) else false
         var clicked = gestureFirst || actionClicked
-        val acceptMsStr = String.format(Locale.US, "%.2f", (System.nanoTime() - acceptStartNs) / 1_000_000.0)
+        val acceptMsStr = String.format(Locale.US, "%.2f", (System.nanoTime() - t0) / 1_000_000.0)
         val ms = String.format(Locale.US, "%.2f", (System.nanoTime() - t0) / 1_000_000.0)
         if (clicked) {
             if (prefs.speakOnAccept()) {
@@ -254,227 +252,32 @@ class BookingAccessibilityService : AccessibilityService() {
     private var lastThumbY: Float = -1f
 
     private fun buildThumbImpressionGesture(rect: Rect, durationMs: Long): GestureDescription {
-        val padX = (rect.width() * 0.14f).toInt().coerceAtLeast(6)
-        val padY = (rect.height() * 0.16f).toInt().coerceAtLeast(5)
-        val minX = (rect.left + padX).coerceAtMost(rect.centerX()).toFloat()
-        val maxX = (rect.right - padX).coerceAtLeast(rect.centerX()).toFloat()
-        val minY = (rect.top + padY).coerceAtMost(rect.centerY()).toFloat()
-        val maxY = (rect.bottom - padY).coerceAtLeast(rect.centerY()).toFloat()
+        val insetX = (rect.width() * 0.22f).toInt().coerceAtMost((rect.width() / 4).coerceAtLeast(0))
+        val insetY = (rect.height() * 0.22f).toInt().coerceAtMost((rect.height() / 4).coerceAtLeast(0))
+        val left = (rect.left + insetX).toFloat()
+        val right = (rect.right - insetX).toFloat()
+        val top = (rect.top + insetY).toFloat()
+        val bottom = (rect.bottom - insetY).toFloat()
 
-        // Right-hand thumb natural bias + bounded random spot inside button
-        val zone = Random.nextInt(100)
-        val biasX = when {
-            zone < 18 -> -rect.width() * Random.nextFloat() * 0.16f
-            zone < 68 -> rect.width() * Random.nextFloat() * 0.24f
-            else -> rect.width() * (Random.nextFloat() - 0.5f) * 0.22f
-        }
-        val biasY = when {
-            zone % 3 == 0 -> -rect.height() * Random.nextFloat() * 0.14f
-            zone % 3 == 1 -> rect.height() * Random.nextFloat() * 0.16f
-            else -> rect.height() * (Random.nextFloat() - 0.5f) * 0.18f
-        }
+        val cx = if (right > left) rect.exactCenterX().coerceIn(left, right) else rect.exactCenterX()
+        val cy = if (bottom > top) rect.exactCenterY().coerceIn(top, bottom) else rect.exactCenterY()
 
-        var cx = (rect.centerX() + biasX).coerceIn(minX, maxX)
-        var cy = (rect.centerY() + biasY).coerceIn(minY, maxY)
+        val dx = if (right - left > 6f) (Random.nextFloat() * 4f - 2f) else 0f
+        val dy = if (bottom - top > 6f) (Random.nextFloat() * 4f - 2f) else 0f
+        val x = (cx + dx).coerceIn(rect.left + 1f, rect.right - 1f)
+        val y = (cy + dy).coerceIn(rect.top + 1f, rect.bottom - 1f)
 
-        if (lastThumbX >= 0f && lastThumbY >= 0f) {
-            var tries = 0
-            while (tries < 5 && kotlin.math.hypot((cx - lastThumbX).toDouble(), (cy - lastThumbY).toDouble()) < 12.0) {
-                cx = if (maxX > minX) (minX + Random.nextFloat() * (maxX - minX)) else rect.centerX().toFloat()
-                cy = if (maxY > minY) (minY + Random.nextFloat() * (maxY - minY)) else rect.centerY().toFloat()
-                tries++
-            }
-        }
-        lastThumbX = cx
-        lastThumbY = cy
+        lastThumbX = x
+        lastThumbY = y
 
-        // Micro-jitter inside touch-slop so Android never treats it as drag/cancel
-        val jitterX = (Random.nextFloat() * 2.4f - 1.2f)
-        val jitterY = (Random.nextFloat() * 2.0f - 1.0f)
-        val endX = (cx + jitterX).coerceIn(rect.left + 2f, rect.right - 2f)
-        val endY = (cy + jitterY).coerceIn(rect.top + 2f, rect.bottom - 2f)
-        val tapDur = durationMs.coerceIn(42L, 95L)
-
-        val thumbPath = Path().apply {
-            moveTo(cx, cy)
-            lineTo(endX, endY)
+        val tapDur = durationMs.coerceIn(35L, 75L)
+        val path = Path().apply {
+            moveTo(x, y)
+            lineTo(x, y)
         }
         return GestureDescription.Builder()
-            .addStroke(GestureDescription.StrokeDescription(thumbPath, 0L, tapDur))
+            .addStroke(GestureDescription.StrokeDescription(path, 0L, tapDur))
             .build()
-    }
-
-    private fun dispatchConfirmedGesture(
-        rect: Rect,
-        fallbackNode: AccessibilityNodeInfo?,
-        durationMs: Long
-    ): Boolean {
-        val nodeOk = fallbackNode != null && fallbackNode.isVisibleToUser && fallbackNode.isEnabled
-        val gesture = buildThumbImpressionGesture(rect, durationMs)
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) {
-            return try {
-                nodeOk && fallbackNode!!.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK)
-            } catch (_: Throwable) { false }
-        }
-        val fallbackFired = java.util.concurrent.atomic.AtomicBoolean(false)
-        val cb = object : AccessibilityService.GestureResultCallback() {
-            override fun onCompleted(gestureDescription: GestureDescription?) {
-                inFlightUntil = 0L
-            }
-            override fun onCancelled(gestureDescription: GestureDescription?) {
-                if (nodeOk && fallbackFired.compareAndSet(false, true)) {
-                    try {
-                        fallbackNode!!.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK)
-                    } catch (_: Throwable) { }
-                }
-                inFlightUntil = 0L
-            }
-        }
-        val queued = try {
-            dispatchGesture(gesture, cb, gestureHandler)
-        } catch (_: Throwable) {
-            false
-        }
-        if (!queued) {
-            if (nodeOk && fallbackFired.compareAndSet(false, true)) {
-                return try {
-                    fallbackNode!!.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK)
-                } catch (_: Throwable) { false }
-            }
-            inFlightUntil = 0L
-            return false
-        }
-        return true
-    }
-
-    private fun tapRandomHumanPointWithFallback(
-        rect: Rect,
-        fallbackNode: AccessibilityNodeInfo?
-    ): Boolean = dispatchConfirmedGesture(rect, fallbackNode, Random.nextLong(44L, 72L))
-
-    private fun tapRandomHumanPoint(rect: Rect): Boolean =
-        dispatchConfirmedGesture(rect, null, Random.nextLong(44L, 72L))
-
-    private fun buildRideLogText(
-        activateToggleOn: Boolean,
-        activateMs: String?,
-        acceptClickMs: String?,
-        status: String,
-        declineOrDetail: String
-    ): String {
-        val planLine = if (activateToggleOn) {
-            if (!activateMs.isNullOrBlank()) "Activate plan click: ${activateMs}ms" else "Activate plan click: N/A"
-        } else {
-            "Activate plan: Turned off"
-        }
-        val acceptLine = if (!acceptClickMs.isNullOrBlank()) "Accept click: ${acceptClickMs}ms" else "Accept click: N/A"
-        val statusLine = "Status: $status"
-        val parts = mutableListOf(planLine, acceptLine, statusLine)
-        if (declineOrDetail.isNotBlank()) parts.add(declineOrDetail)
-        return parts.joinToString("\n")
-    }
-
-    private fun saveLogPendingAndFinalize(
-        booking: ParsedBooking,
-        pendingReason: String,
-        finalize: suspend () -> Pair<Boolean, String>
-    ) {
-        serviceScope.launch {
-            var rowId = -1L
-            try {
-                rowId = dao.insert(
-                    BookingLogEntity(
-                        appName = booking.appName,
-                        fare = booking.fare ?: 0.0,
-                        pickupKm = booking.pickupKm,
-                        tripKm = booking.tripKm,
-                        dropPickup = booking.dropPickup,
-                        fullCardText = booking.fullCardText,
-                        status = "LOADING",
-                        reason = pendingReason
-                    )
-                )
-            } catch (_: Throwable) { }
-            try {
-                val (finalAccepted, finalReason) = finalize()
-                if (rowId > 0L) {
-                    dao.updateStatusById(rowId, if (finalAccepted) "ACCEPTED" else "MISS", finalReason)
-                } else {
-                    saveLog(booking, finalAccepted, finalReason)
-                }
-            } catch (_: Throwable) { }
-        }
-    }
-
-    private fun saveLog(booking: ParsedBooking, accepted: Boolean, reason: String) {
-        serviceScope.launch {
-            try {
-                dao.insert(
-                    BookingLogEntity(
-                        appName = booking.appName,
-                        fare = booking.fare ?: 0.0,
-                        pickupKm = booking.pickupKm,
-                        tripKm = booking.tripKm,
-                        dropPickup = booking.dropPickup,
-                        fullCardText = booking.fullCardText,
-                        status = if (accepted) "ACCEPTED" else "SKIPPED",
-                        reason = reason,
-                        timestamp = System.currentTimeMillis()
-                    )
-                )
-            } catch (_: Throwable) { }
-        }
-    }
-
-    override fun onInterrupt() { }
-    override fun onDestroy() {
-        instance = null
-        try { tts?.stop(); tts?.shutdown(); if (wakeLock?.isHeld == true) wakeLock?.release() } catch (_: Throwable) { }
-        try { gestureThread.quitSafely() } catch (_: Throwable) { }
-        super.onDestroy()
-    }
-
-    // App-specific accept dispatchers using natural human thumb touch (never robotic 0ms center click)
-    private fun acceptForAppResult(appName: String, root: AccessibilityNodeInfo, buttonLabel: String?): Boolean {
-        val roots = buildList<AccessibilityNodeInfo> {
-            rootInActiveWindow?.let { add(it) }
-            add(root)
-            try {
-                windows?.forEach { w -> w.root?.let { add(it) } }
-            } catch (_: Throwable) { }
-        }
-        val targetLabel = buttonLabel ?: "Accept"
-        val matchedRoot = roots.firstOrNull { r ->
-            val n = findClickableAcceptNode(r, targetLabel) ?: return@firstOrNull false
-            val rect = Rect(); n.getBoundsInScreen(rect)
-            rect.width() > 4 && rect.height() > 4 && n.isVisibleToUser && n.isEnabled
-        } ?: return false
-        acceptForApp(appName, matchedRoot, targetLabel)
-        return true
-    }
-
-    private fun acceptForApp(appName: String, root: AccessibilityNodeInfo, buttonLabel: String?) {
-        if (prefs.monitorMode()) return
-        when (appName.lowercase()) {
-            "uber" -> acceptUber(root, buttonLabel)
-            "rapido" -> acceptRapido(root, buttonLabel)
-            "ola" -> acceptOla(root, buttonLabel)
-            else -> performHumanThumbTap(root, buttonLabel, delayRangeMs = 200L..380L)
-        }
-    }
-
-    private fun acceptUber(root: AccessibilityNodeInfo, buttonLabel: String?) {
-        // Uber Match / Accept bottom-sheet button: slight reaction pause + thumb tap
-        performHumanThumbTap(root, buttonLabel ?: "Match", delayRangeMs = 190L..360L)
-    }
-
-    private fun acceptRapido(root: AccessibilityNodeInfo, buttonLabel: String?) {
-        // Rapido Captain Accept button: thumb-zone randomized pixel gesture
-        performHumanThumbTap(root, buttonLabel ?: "Accept", delayRangeMs = 170L..340L)
-    }
-
-    private fun acceptOla(root: AccessibilityNodeInfo, buttonLabel: String?) {
-        performHumanThumbTap(root, buttonLabel ?: "Accept", delayRangeMs = 210L..410L)
     }
 
     private fun performHumanThumbTap(root: AccessibilityNodeInfo, label: String?, delayRangeMs: LongRange): Boolean {
@@ -515,30 +318,54 @@ class BookingAccessibilityService : AccessibilityService() {
         return true
     }
 
-    private fun findClickableAcceptNode(node: AccessibilityNodeInfo, label: String?): AccessibilityNodeInfo? {
-        val own = (node.text?.toString() ?: node.contentDescription?.toString() ?: "").trim()
-        if (own.isNotEmpty()) {
-            val l = own.lowercase()
-            val matched = if (!label.isNullOrBlank()) {
-                l == label.lowercase() || l.contains(label.lowercase())
-            } else {
-                ACCEPT_PATTERN.matches(l)
+    private fun isStrictButtonLabel(text: String, label: String?): Boolean {
+        val clean = text.replace(Regex("\\s+"), " ").trim().lowercase()
+        if (clean.isEmpty()) return false
+        if (!label.isNullOrBlank()) {
+            val target = label.replace(Regex("\\s+"), " ").trim().lowercase()
+            if (target == "activate plan" || target.contains("activate")) {
+                return clean == "activate plan" || clean.startsWith("activate plan")
             }
-            if (matched) {
-                var cur: AccessibilityNodeInfo? = node
-                while (cur != null) {
-                    if (cur.isClickable) return cur
-                    cur = cur.parent
+            if (target == "accept" || target.contains("accept")) {
+                return ACCEPT_PATTERN.matches(clean) || clean == "accept"
+            }
+            return clean == target
+        }
+        return ACCEPT_PATTERN.matches(clean)
+    }
+
+    private fun resolveSafeButtonNode(node: AccessibilityNodeInfo, label: String?): AccessibilityNodeInfo? {
+        val own = (node.text?.toString() ?: node.contentDescription?.toString() ?: "").trim()
+        if (own.isNotEmpty() && isStrictButtonLabel(own, label)) {
+            val leafRect = Rect()
+            node.getBoundsInScreen(leafRect)
+            var cur: AccessibilityNodeInfo? = node
+            var hops = 0
+            while (cur != null && hops < 3) {
+                val r = Rect()
+                cur.getBoundsInScreen(r)
+                val reasonableSize = r.width() > 8 && r.height() > 8 &&
+                    (leafRect.isEmpty || (r.width() <= leafRect.width() * 3 + 120 && r.height() <= leafRect.height() * 3 + 120))
+                if (cur.isClickable && cur.isEnabled && cur.isVisibleToUser && reasonableSize) {
+                    return cur
                 }
+                cur = cur.parent
+                hops++
+            }
+            if (node.isVisibleToUser && node.isEnabled && leafRect.width() > 8 && leafRect.height() > 8) {
                 return node
             }
         }
         for (i in 0 until node.childCount) {
             val child = node.getChild(i) ?: continue
-            val found = findClickableAcceptNode(child, label)
+            val found = resolveSafeButtonNode(child, label)
             if (found != null) return found
         }
         return null
+    }
+
+    private fun findClickableAcceptNode(node: AccessibilityNodeInfo, label: String?): AccessibilityNodeInfo? {
+        return resolveSafeButtonNode(node, label)
     }
 
 
