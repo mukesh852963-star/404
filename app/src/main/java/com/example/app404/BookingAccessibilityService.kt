@@ -64,8 +64,8 @@ class BookingAccessibilityService : AccessibilityService() {
     private var lastActivateClickMs: String? = null
     private var inFlightSig = ""
     private var inFlightUntil = 0L
-    private var lastClickFailReason: String = "Click cancelled/failed"
-    private var lastActivateFailReason: String = "Activate plan click cancelled/failed"
+    private var lastClickFailReason: String = "ACCEPT_NOT_CONFIRMED"
+    private var lastActivateFailReason: String = "ACTIVATE_PLAN_TARGET_ABSENT"
     private val gestureThread by lazy {
         android.os.HandlerThread("App404GestureCb", android.os.Process.THREAD_PRIORITY_URGENT_DISPLAY).apply { start() }
     }
@@ -165,7 +165,7 @@ class BookingAccessibilityService : AccessibilityService() {
         inFlightSig = sig
         inFlightUntil = nowMs + 1400L
         val freshRoot = rootInActiveWindow ?: root
-        lastClickFailReason = "Accept click cancelled/failed"
+        lastClickFailReason = "ACCEPT_NOT_CONFIRMED"
         val gestureFirst = acceptForAppResult(booking.appName, freshRoot, "Accept")
         val gestureFailReason = if (!gestureFirst) lastClickFailReason else ""
         val actionClicked = if (!gestureFirst) findAndClickRecursive(freshRoot, ACCEPT_PATTERN) else false
@@ -597,7 +597,7 @@ class BookingAccessibilityService : AccessibilityService() {
             return false
         }
         val ok = confirmed.get()
-        if (!ok) lastClickFailReason = "Accept cancelled / node unavailable"
+        if (!ok) lastClickFailReason = if (targetNode == null) "ACCEPT_TARGET_ABSENT" else "ACCEPT_GESTURE_CANCELLED_OR_FAILED"
         return ok
     }
 
@@ -840,7 +840,13 @@ class BookingAccessibilityService : AccessibilityService() {
             saveLog(booking, false, "Monitored match ($msStr)")
             return
         }
-        val clicked = findAndClickActivatePlanEveryRide(rootNode)
+        val actNode = rootNode?.let { findClickableAcceptNode(it, "Activate") }
+        val clicked = if (actNode == null) false else findAndClickActivatePlanEveryRide(rootNode)
+        lastActivateFailReason = when {
+            actNode == null -> "ACTIVATE_PLAN_TARGET_ABSENT"
+            clicked -> "ACTIVATE_PLAN_DISPATCHED"
+            else -> "ACTIVATE_PLAN_CANCELLED_OR_FAILED"
+        }
         if (!clicked) {
             val ms = String.format(Locale.US, "%.2f", (System.nanoTime() - startNs) / 1_000_000.0)
             saveLog(booking, false, "Declined: $lastActivateFailReason (${ms}ms)")
