@@ -6,6 +6,8 @@ import androidx.recyclerview.widget.RecyclerView
 import com.example.app404.databinding.ItemBookingLogBinding
 import java.util.ArrayList
 import java.util.List
+import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Locale
 
 class BookingLogAdapter : RecyclerView.Adapter<BookingLogAdapter.ViewHolder>() {
@@ -30,12 +32,15 @@ class BookingLogAdapter : RecyclerView.Adapter<BookingLogAdapter.ViewHolder>() {
     override fun getItemCount(): Int = items.size
 
     class ViewHolder(private val binding: ItemBookingLogBinding) : RecyclerView.ViewHolder(binding.root) {
+        private val timeFmt = SimpleDateFormat("hh:mm:ss a", Locale.getDefault())
         fun bind(entity: BookingLogEntity) {
             val fareStr = String.format(Locale.US, "%.1f", entity.fare)
             val pickStr = String.format(Locale.US, "%.1f", entity.pickupKm)
             val tripStr = String.format(Locale.US, "%.1f", entity.tripKm)
 
             binding.tvAppName.text = entity.appName
+            val tsMs = if (entity.timestamp in 1..9_999_999_999L) entity.timestamp * 1000L else entity.timestamp
+            binding.tvTimestamp.text = if (tsMs > 0L) timeFmt.format(Date(tsMs)) else "--:--:--"
             binding.tvFare.text = "₹$fareStr"
             binding.tvPickupKm.text = "Pickup: ${pickStr} km"
             binding.tvTripKm.text = "  |  Trip: ${tripStr} km"
