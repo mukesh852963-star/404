@@ -169,10 +169,10 @@ class BookingAccessibilityService : AccessibilityService() {
         val gestureFirst = acceptForAppResult(booking.appName, freshRoot, "Accept")
         val gestureFailReason = if (!gestureFirst) lastClickFailReason else ""
         val actionClicked = if (!gestureFirst) findAndClickRecursive(freshRoot, ACCEPT_PATTERN) else false
-        val clicked = gestureFirst
+        val clicked = gestureFirst || actionClicked
         lastClickFailReason = when {
             gestureFirst -> "CONFIRMED: Accept gesture completed"
-            actionClicked -> "CANCELLED/UNCONFIRMED: Accept gesture failed (fallback node tried)"
+            actionClicked -> "CONFIRMED_FALLBACK: Accept node ACTION_CLICK succeeded (gesture cancelled)"
             gestureFailReason.isNotBlank() -> "CANCELLED: $gestureFailReason"
             else -> "CANCELLED: Accept click not confirmed"
         }
