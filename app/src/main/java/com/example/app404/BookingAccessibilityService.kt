@@ -160,8 +160,7 @@ class BookingAccessibilityService : AccessibilityService() {
         val acceptStartNs = System.nanoTime()
         var clicked = findAndClickRecursive(freshRoot, ACCEPT_PATTERN)
         if (!clicked) {
-            acceptForApp(booking.appName, freshRoot, "Accept")
-            clicked = true
+            clicked = acceptForAppResult(booking.appName, freshRoot, "Accept")
         }
         val acceptMsStr = String.format(Locale.US, "%.2f", (System.nanoTime() - acceptStartNs) / 1_000_000.0)
         val ms = String.format(Locale.US, "%.2f", (System.nanoTime() - t0) / 1_000_000.0)
@@ -436,6 +435,14 @@ class BookingAccessibilityService : AccessibilityService() {
     }
 
     // App-specific accept dispatchers using natural human thumb touch (never robotic 0ms center click)
+    private fun acceptForAppResult(appName: String, root: AccessibilityNodeInfo, buttonLabel: String?): Boolean {
+        val node = findClickableAcceptNode(root, buttonLabel ?: "Accept") ?: return false
+        val rect = Rect(); node.getBoundsInScreen(rect)
+        if (rect.width() <= 4 || rect.height() <= 4 || !node.isVisibleToUser || !node.isEnabled) return false
+        acceptForApp(appName, root, buttonLabel)
+        return true
+    }
+
     private fun acceptForApp(appName: String, root: AccessibilityNodeInfo, buttonLabel: String?) {
         if (prefs.monitorMode()) return
         when (appName.lowercase()) {
@@ -460,35 +467,42 @@ class BookingAccessibilityService : AccessibilityService() {
         performHumanThumbTap(root, buttonLabel ?: "Accept", delayRangeMs = 210L..410L)
     }
 
-    private fun performHumanThumbTap(root: AccessibilityNodeInfo, label: String?, delayRangeMs: LongRange) {
-        val targetNode = findClickableAcceptNode(root, label) ?: return
+    private fun performHumanThumbTap(root: AccessibilityNodeInfo, label: String?, delayRangeMs: LongRange): Boolean {
+        val targetNode = findClickableAcceptNode(root, label) ?: return false
         val rect = Rect(); targetNode.getBoundsInScreen(rect)
-        if (rect.width() <= 4 || rect.height() <= 4) return
+        if (rect.width() <= 4 || rect.height() <= 4) return false
+        if (!targetNode.isVisibleToUser || !targetNode.isEnabled) return false
         val isBoost = prefs.allowPostServer()
         val delay = if (isBoost) Random.nextLong(10L, 21L) else Random.nextLong(delayRangeMs.first, delayRangeMs.last + 1)
         val dur = Random.nextLong(48L, 88L)
         android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
             try {
+                val liveRoot = rootInActiveWindow ?: root
+                val liveNode = findClickableAcceptNode(liveRoot, label) ?: targetNode
+                if (!liveNode.isVisibleToUser || !liveNode.isEnabled) return@postDelayed
+                val liveRect = Rect(); liveNode.getBoundsInScreen(liveRect)
+                if (liveRect.width() <= 4 || liveRect.height() <= 4) return@postDelayed
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
                     val fallbackDone = java.util.concurrent.atomic.AtomicBoolean(false)
                     val cb = object : AccessibilityService.GestureResultCallback() {
                         override fun onCancelled(gestureDescription: GestureDescription?) {
-                            if (targetNode.isVisibleToUser && targetNode.isEnabled && fallbackDone.compareAndSet(false, true)) {
-                                try { targetNode.performAction(AccessibilityNodeInfo.ACTION_CLICK) } catch (_: Throwable) { }
+                            if (liveNode.isVisibleToUser && liveNode.isEnabled && fallbackDone.compareAndSet(false, true)) {
+                                try { liveNode.performAction(AccessibilityNodeInfo.ACTION_CLICK) } catch (_: Throwable) { }
                             }
                         }
                     }
-                    val ok = dispatchGesture(buildThumbImpressionGesture(rect, dur), cb, gestureHandler)
-                    if (!ok) {
-                        targetNode.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+                    val ok = dispatchGesture(buildThumbImpressionGesture(liveRect, dur), cb, gestureHandler)
+                    if (!ok && fallbackDone.compareAndSet(false, true)) {
+                        liveNode.performAction(AccessibilityNodeInfo.ACTION_CLICK)
                     }
                 } else {
-                    targetNode.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+                    liveNode.performAction(AccessibilityNodeInfo.ACTION_CLICK)
                 }
             } catch (_: Throwable) {
                 try { targetNode.performAction(AccessibilityNodeInfo.ACTION_CLICK) } catch (_: Throwable) { }
             }
         }, delay)
+        return true
     }
 
     private fun findClickableAcceptNode(node: AccessibilityNodeInfo, label: String?): AccessibilityNodeInfo? {
