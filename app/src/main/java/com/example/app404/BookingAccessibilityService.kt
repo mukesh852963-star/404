@@ -382,6 +382,10 @@ class BookingAccessibilityService : AccessibilityService() {
             try { doneLatch.await(450L, java.util.concurrent.TimeUnit.MILLISECONDS) } catch (_: Throwable) { }
             return gestureOk.get()
         }
+        if (gestureHandler.looper == android.os.Looper.getMainLooper()) {
+            lastClickFailReason = "ACTIVATE_PLAN_GESTURE_DISPATCHED"
+            return true
+        }
         val completedWait = try {
             doneLatch.await(450L, java.util.concurrent.TimeUnit.MILLISECONDS)
         } catch (_: Throwable) { false }
@@ -589,6 +593,14 @@ class BookingAccessibilityService : AccessibilityService() {
         if (android.os.Looper.myLooper() != android.os.Looper.getMainLooper()) {
             try { latch.await(waitMs, java.util.concurrent.TimeUnit.MILLISECONDS) } catch (_: Throwable) { }
             return confirmed.get()
+        }
+        if (gestureHandler.looper == android.os.Looper.getMainLooper()) {
+            lastClickFailReason = "ACCEPT_GESTURE_DISPATCHED"
+            return true
+        }
+        if (gestureHandler.looper == android.os.Looper.getMainLooper()) {
+            lastClickFailReason = "ACCEPT_GESTURE_DISPATCHED"
+            return true
         }
         val completedWait = try {
             latch.await(waitMs, java.util.concurrent.TimeUnit.MILLISECONDS)
