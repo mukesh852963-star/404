@@ -61,6 +61,7 @@ class BookingAccessibilityService : AccessibilityService() {
     private var wakeLock: PowerManager.WakeLock? = null
     private var lastSignature = ""
     private var lastSignatureTime = 0L
+    private var lastActivateClickMs: String? = null
     private var inFlightSig = ""
     private var inFlightUntil = 0L
     private val gestureThread by lazy {
@@ -150,7 +151,7 @@ class BookingAccessibilityService : AccessibilityService() {
             if (!enforceActivatePlanAfterRules(booking, root, t0, false)) {
                 return
             }
-            activateMsStr = String.format(Locale.US, "%.2f", (System.nanoTime() - actStartNs) / 1_000_000.0)
+            activateMsStr = lastActivateClickMs ?: String.format(Locale.US, "%.2f", (System.nanoTime() - actStartNs) / 1_000_000.0)
         }
         val nowMs = System.currentTimeMillis()
         if (sig == inFlightSig && nowMs < inFlightUntil) return
@@ -158,10 +159,9 @@ class BookingAccessibilityService : AccessibilityService() {
         inFlightUntil = nowMs + 1400L
         val freshRoot = rootInActiveWindow ?: root
         val acceptStartNs = System.nanoTime()
-        var clicked = findAndClickRecursive(freshRoot, ACCEPT_PATTERN)
-        if (!clicked) {
-            clicked = acceptForAppResult(booking.appName, freshRoot, "Accept")
-        }
+        val gestureFirst = acceptForAppResult(booking.appName, freshRoot, "Accept")
+        val actionClicked = findAndClickRecursive(freshRoot, ACCEPT_PATTERN)
+        var clicked = gestureFirst || actionClicked
         val acceptMsStr = String.format(Locale.US, "%.2f", (System.nanoTime() - acceptStartNs) / 1_000_000.0)
         val ms = String.format(Locale.US, "%.2f", (System.nanoTime() - t0) / 1_000_000.0)
         if (clicked) {
@@ -363,9 +363,9 @@ class BookingAccessibilityService : AccessibilityService() {
         declineOrDetail: String
     ): String {
         val planLine = if (activateToggleOn) {
-            if (!activateMs.isNullOrBlank()) "Activate plan clicked (${activateMs}ms)" else "Activate plan clicked"
+            if (!activateMs.isNullOrBlank()) "Activate plan click: ${activateMs}ms" else "Activate plan click: N/A"
         } else {
-            "Turned off"
+            "Activate plan: Turned off"
         }
         val acceptLine = if (!acceptClickMs.isNullOrBlank()) "Accept click: ${acceptClickMs}ms" else "Accept click: N/A"
         val statusLine = "Status: $status"
@@ -436,10 +436,20 @@ class BookingAccessibilityService : AccessibilityService() {
 
     // App-specific accept dispatchers using natural human thumb touch (never robotic 0ms center click)
     private fun acceptForAppResult(appName: String, root: AccessibilityNodeInfo, buttonLabel: String?): Boolean {
-        val node = findClickableAcceptNode(root, buttonLabel ?: "Accept") ?: return false
-        val rect = Rect(); node.getBoundsInScreen(rect)
-        if (rect.width() <= 4 || rect.height() <= 4 || !node.isVisibleToUser || !node.isEnabled) return false
-        acceptForApp(appName, root, buttonLabel)
+        val roots = buildList<AccessibilityNodeInfo> {
+            rootInActiveWindow?.let { add(it) }
+            add(root)
+            try {
+                windows?.forEach { w -> w.root?.let { add(it) } }
+            } catch (_: Throwable) { }
+        }
+        val targetLabel = buttonLabel ?: "Accept"
+        val matchedRoot = roots.firstOrNull { r ->
+            val n = findClickableAcceptNode(r, targetLabel) ?: return@firstOrNull false
+            val rect = Rect(); n.getBoundsInScreen(rect)
+            rect.width() > 4 && rect.height() > 4 && n.isVisibleToUser && n.isEnabled
+        } ?: return false
+        acceptForApp(appName, matchedRoot, targetLabel)
         return true
     }
 
@@ -706,8 +716,10 @@ class BookingAccessibilityService : AccessibilityService() {
         if (shouldBypassActivatePlanForRate20(booking)) {
             return true
         }
+        val actClickStartNs = System.nanoTime()
         val clicked = findAndClickActivatePlanEveryRide(rootNode)
         if (!clicked) {
+            lastActivateClickMs = null
             val ms = String.format(Locale.US, "%.2f", (System.nanoTime() - startNs) / 1_000_000.0)
             val b = booking
             if (b != null) {
@@ -719,6 +731,7 @@ class BookingAccessibilityService : AccessibilityService() {
             }
             return false
         }
+        lastActivateClickMs = String.format(Locale.US, "%.2f", (System.nanoTime() - actClickStartNs) / 1_000_000.0)
         waitAfterActivatePlan250Ms()
         return true
     }
