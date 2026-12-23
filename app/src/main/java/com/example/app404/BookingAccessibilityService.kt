@@ -169,12 +169,12 @@ class BookingAccessibilityService : AccessibilityService() {
         val gestureFirst = acceptForAppResult(booking.appName, freshRoot, "Accept")
         val gestureFailReason = if (!gestureFirst) lastClickFailReason else ""
         val actionClicked = if (!gestureFirst) findAndClickRecursive(freshRoot, ACCEPT_PATTERN) else false
-        var clicked = gestureFirst || actionClicked
+        val clicked = gestureFirst
         lastClickFailReason = when {
-            gestureFirst -> "Accept gesture confirmed"
-            actionClicked -> "Accept fallback node clicked"
-            gestureFailReason.isNotBlank() -> "$gestureFailReason; fallback click failed"
-            else -> "Accept click cancelled/failed"
+            gestureFirst -> "CONFIRMED: Accept gesture completed"
+            actionClicked -> "CANCELLED/UNCONFIRMED: Accept gesture failed (fallback node tried)"
+            gestureFailReason.isNotBlank() -> "CANCELLED: $gestureFailReason"
+            else -> "CANCELLED: Accept click not confirmed"
         }
         if (!clicked) {
             inFlightUntil = 0L
@@ -207,7 +207,7 @@ class BookingAccessibilityService : AccessibilityService() {
                 tts?.speak(speechText, TextToSpeech.QUEUE_FLUSH, null, "ride_ok")
             }
             if (prefs.goToAutoOff() && prefs.goToEnabled()) prefs.setGoToEnabled(false)
-            val okLabel = buildRideLogText(activateFlowActive, activateMsStr, acceptMsStr, "ACCEPTED", "Total ${ms}ms")
+            val okLabel = buildRideLogText(activateFlowActive, activateMsStr, acceptMsStr, "ACCEPTED", "$lastClickFailReason | Total ${ms}ms")
             saveLog(booking, true, okLabel)
         } else {
             val failLabel = buildRideLogText(activateFlowActive, activateMsStr, acceptMsStr, "MISS", "$lastClickFailReason | Total ${ms}ms")
@@ -838,7 +838,7 @@ class BookingAccessibilityService : AccessibilityService() {
         val clicked = findAndClickActivatePlanEveryRide(rootNode)
         if (!clicked) {
             val ms = String.format(Locale.US, "%.2f", (System.nanoTime() - startNs) / 1_000_000.0)
-            saveLog(booking, false, "Declined: Activate plan not found (${ms}ms)")
+            saveLog(booking, false, "Declined: $lastActivateFailReason (${ms}ms)")
             return
         }
         waitAfterActivatePlan250Ms()
