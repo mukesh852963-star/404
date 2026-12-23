@@ -49,7 +49,7 @@ class RuleEngine(private val prefs: RulesPrefs) {
 
         // 5. Pickup Distance
         if (prefs.pickupActive()) {
-            if (booking.pickupKm <= 0.0) return "Rules not matched: Pickup distance unreadable"
+            if (booking.pickupKm < 0.0) return "Rules not matched: Pickup distance unreadable"
             if (booking.pickupKm > prefs.maxPickupKm()) return "Rules not matched: Pickup ${fmt(booking.pickupKm)}km > Max ${fmt(prefs.maxPickupKm())}km"
         }
 
