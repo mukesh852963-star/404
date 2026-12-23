@@ -398,7 +398,7 @@ class BookingAccessibilityService : AccessibilityService() {
             try {
                 val (finalAccepted, finalReason) = finalize()
                 if (rowId > 0L) {
-                    dao.updateStatusById(rowId, finalAccepted, finalReason)
+                    dao.updateStatusById(rowId, if (finalAccepted) "ACCEPTED" else "MISS", finalReason)
                 } else {
                     saveLog(booking, finalAccepted, finalReason)
                 }
