@@ -65,7 +65,8 @@ class BookingAccessibilityService : AccessibilityService() {
     private var inFlightSig = ""
     private var inFlightUntil = 0L
     private var lastClickFailReason: String = "ACCEPT_NOT_CONFIRMED"
-    private var lastActivateFailReason: String = "ACTIVATE_PLAN_TARGET_ABSENT"
+    private var lastActivateFailReason: String = "ACTIVATE_PLAN_NOT_FOUND"
+    private var lastActivateDetailReason: String = "ACTIVATE_PLAN_NOT_FOUND"
     private val gestureThread by lazy {
         android.os.HandlerThread("App404GestureCb", android.os.Process.THREAD_PRIORITY_URGENT_DISPLAY).apply { start() }
     }
@@ -758,7 +759,10 @@ class BookingAccessibilityService : AccessibilityService() {
             } catch (_: Throwable) {}
         }
 
-        val (target, chosenRect) = match ?: return false
+        val (target, chosenRect) = match ?: run {
+            lastActivateDetailReason = "ACTIVATE_PLAN_NOT_FOUND"
+            return false
+        }
 
         var thumbGestureOk = false
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.N) {
@@ -771,12 +775,23 @@ class BookingAccessibilityService : AccessibilityService() {
             }
         }
 
+        var actionOk = false
         val clickOk: Boolean = if (thumbGestureOk) {
+            lastActivateDetailReason = "ACTIVATE_PLAN_GESTURE_CLICKED"
             true
         } else {
-            try {
+            val gestureFail = lastClickFailReason.ifBlank { "GESTURE_NOT_CONFIRMED" }
+            actionOk = try {
                 target.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK)
-            } catch (_: Throwable) {
+            } catch (t: Throwable) {
+                lastActivateDetailReason = "ACTIVATE_PLAN_ACTION_EXCEPTION: ${t.javaClass.simpleName}"
+                false
+            }
+            if (actionOk) {
+                lastActivateDetailReason = "ACTIVATE_PLAN_ACTION_CLICKED"
+                true
+            } else {
+                lastActivateDetailReason = "ACTIVATE_PLAN_FAILED ($gestureFail / ACTION_CLICK_FALSE)"
                 false
             }
         }
@@ -817,7 +832,7 @@ class BookingAccessibilityService : AccessibilityService() {
         val actClickStartNs = System.nanoTime()
         val actNode = findActivatePlanNodeAcrossWindows(rootNode)
         val clicked = findAndClickActivatePlanEveryRide(rootNode)
-        lastActivateFailReason = if (clicked) "ACTIVATE_PLAN_DISPATCHED" else if (actNode == null) "ACTIVATE_PLAN_TARGET_ABSENT" else "ACTIVATE_PLAN_CANCELLED_OR_FAILED"
+        lastActivateFailReason = if (actNode == null && !clicked) "ACTIVATE_PLAN_NOT_FOUND" else lastActivateDetailReason
         if (!clicked) {
             lastActivateClickMs = null
             val ms = String.format(Locale.US, "%.2f", (System.nanoTime() - startNs) / 1_000_000.0)
@@ -854,11 +869,7 @@ class BookingAccessibilityService : AccessibilityService() {
         }
         val actNode = findActivatePlanNodeAcrossWindows(rootNode)
         val clicked = if (actNode == null) false else findAndClickActivatePlanEveryRide(rootNode)
-        lastActivateFailReason = when {
-            actNode == null -> "ACTIVATE_PLAN_TARGET_ABSENT"
-            clicked -> "ACTIVATE_PLAN_DISPATCHED"
-            else -> "ACTIVATE_PLAN_CANCELLED_OR_FAILED"
-        }
+        lastActivateFailReason = if (actNode == null && !clicked) "ACTIVATE_PLAN_NOT_FOUND" else lastActivateDetailReason
         if (!clicked) {
             val ms = String.format(Locale.US, "%.2f", (System.nanoTime() - startNs) / 1_000_000.0)
             saveLog(booking, false, "Declined: $lastActivateFailReason (${ms}ms)")
