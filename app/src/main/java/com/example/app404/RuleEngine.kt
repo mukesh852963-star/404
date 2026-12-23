@@ -40,7 +40,7 @@ class RuleEngine(private val prefs: RulesPrefs) {
 
         // 4. Travel Distance (strict: missing tripKm cannot bypass)
         if (booking.tripKm <= 0.0 && (prefs.minTripKm() > 0f || prefs.perKmEnabled())) {
-            return "Rules not matched: Trip distance unreadable"
+            return "Rules not matched: Trip distance rule failed (tripKm <= 0.0 with distance filter active)"
         }
         if (booking.tripKm > 0.0) {
             if (booking.tripKm < prefs.minTripKm()) return "Rules not matched: Trip ${fmt(booking.tripKm)}km < Min ${fmt(prefs.minTripKm())}km"
@@ -49,14 +49,14 @@ class RuleEngine(private val prefs: RulesPrefs) {
 
         // 5. Pickup Distance
         if (prefs.pickupActive()) {
-            if (booking.pickupKm < 0.0) return "Rules not matched: Pickup distance unreadable"
+            if (booking.pickupKm < 0.0) return "Rules not matched: Pickup distance rule failed (negative pickupKm)"
             if (booking.pickupKm > prefs.maxPickupKm()) return "Rules not matched: Pickup ${fmt(booking.pickupKm)}km > Max ${fmt(prefs.maxPickupKm())}km"
         }
 
         // 6. Total Earning Filter
         val fare = booking.fare
         if (prefs.earningFilterEnabled()) {
-            if (fare == null || fare <= 0.0) return "Rules not matched: Fare unreadable (Earning filter ON)"
+            if (fare == null || fare <= 0.0) return "Rules not matched: Earning filter failed (fare missing or <= 0)"
             if (fare < prefs.minFare()) return "Rules not matched: Total Fare ₹${fmt(fare)} < Min ₹${fmt(prefs.minFare())}"
             if (fare > prefs.maxFare()) return "Rules not matched: Total Fare ₹${fmt(fare)} > Max ₹${fmt(prefs.maxFare())}"
         }
@@ -64,7 +64,7 @@ class RuleEngine(private val prefs: RulesPrefs) {
         // 7. Per-Km Rate Check (strict: ₹8/km floor)
         if (prefs.perKmEnabled()) {
             if (fare == null || fare <= 0.0 || booking.tripKm <= 0.0) {
-                return "Rules not matched: Rate unreadable (fare/tripKm missing)"
+                return "Rules not matched: Per-km rate rule failed (fare missing or tripKm <= 0)"
             }
             val minRate = prefs.minPerKmRate().coerceAtLeast(8.0f)
             val rate = fare / booking.tripKm
@@ -82,16 +82,16 @@ class RuleEngine(private val prefs: RulesPrefs) {
             l.startsWith("drop:") || l.startsWith("drop ") || l.startsWith("to:") || l.startsWith("to ")
         }?.substringAfter(":")?.trim().orEmpty()
 
-        val pickupMatchScope = listOf(booking.pickupText, labeledPickup, pickupLower)
+        val pickupMatchScope = listOf(booking.pickupText, labeledPickup, pickupLower, booking.dropPickup, booking.fullCardText)
             .firstOrNull { it.isNotBlank() }?.trim()?.lowercase().orEmpty()
 
-        val dropMatchScope = listOf(booking.dropText, labeledDrop, dropLower)
+        val dropMatchScope = listOf(booking.dropText, labeledDrop, dropLower, booking.dropPickup, booking.fullCardText)
             .firstOrNull { it.isNotBlank() }?.trim()?.lowercase().orEmpty()
 
         if (prefs.blockedPickupEnabled()) {
             val blockedPickups = parseActiveList(prefs.allowedPickupAreas())
             if (pickupMatchScope.isBlank()) {
-                return "Rules not matched: Pickup address unreadable (Blocked Pickup ON)"
+                return "Rules not matched: Blocked Pickup rule failed (pickup address not found in card)"
             }
             for (bp in blockedPickups) {
                 if (pickupMatchScope.contains(bp)) return "Rules not matched: Blocked pickup '$bp'"
@@ -101,7 +101,7 @@ class RuleEngine(private val prefs: RulesPrefs) {
         if (prefs.blockedAreasEnabled()) {
             val blockedDrops = parseActiveList(prefs.blockedAreas())
             if (dropMatchScope.isBlank()) {
-                return "Rules not matched: Drop address unreadable (Blocked Drop ON)"
+                return "Rules not matched: Blocked Drop rule failed (drop address not found in card)"
             }
             for (bd in blockedDrops) {
                 if (dropMatchScope.contains(bd)) return "Rules not matched: Blocked drop '$bd'"
@@ -112,7 +112,7 @@ class RuleEngine(private val prefs: RulesPrefs) {
         if (prefs.goToEnabled()) {
             val targets = parseActiveList(prefs.allowedDropAreas())
             if (targets.isEmpty()) return "Go-To ON but no Go-To location added"
-            if (dropMatchScope.isBlank()) return "Go-To ON but Drop address not readable"
+            if (dropMatchScope.isBlank()) return "Rules not matched: Go-To rule failed (drop address not found in card)"
             if (targets.none { dropMatchScope.contains(it) }) {
                 val label = dropLower.ifBlank { booking.dropPickup.replace("\n", " ") }
                 return "Drop '$label' outside Go-To list"
