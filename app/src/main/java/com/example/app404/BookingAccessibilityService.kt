@@ -144,24 +144,26 @@ class BookingAccessibilityService : AccessibilityService() {
         }
 
         val activateFlowActive = isEighteenPerKmToggleEnabled()
+        val actStartNs = System.nanoTime()
+        var activateMsStr: String? = null
         if (activateFlowActive) {
             if (!enforceActivatePlanAfterRules(booking, root, t0, false)) {
                 return
             }
-            val minDelayNs = 250_000_000L
-            val clickDoneNs = System.nanoTime()
-            try {
-                Thread.sleep(250L)
-            } catch (_: InterruptedException) { }
-            while ((System.nanoTime() - clickDoneNs) < minDelayNs) {
-                Thread.onSpinWait()
-            }
+            activateMsStr = String.format(Locale.US, "%.2f", (System.nanoTime() - actStartNs) / 1_000_000.0)
         }
         val nowMs = System.currentTimeMillis()
         if (sig == inFlightSig && nowMs < inFlightUntil) return
         inFlightSig = sig
         inFlightUntil = nowMs + 1400L
-        val clicked = findAndClickRecursive(root, ACCEPT_PATTERN)
+        val freshRoot = rootInActiveWindow ?: root
+        val acceptStartNs = System.nanoTime()
+        var clicked = findAndClickRecursive(freshRoot, ACCEPT_PATTERN)
+        if (!clicked) {
+            acceptForApp(booking.appName, freshRoot, "Accept")
+            clicked = true
+        }
+        val acceptMsStr = String.format(Locale.US, "%.2f", (System.nanoTime() - acceptStartNs) / 1_000_000.0)
         val ms = String.format(Locale.US, "%.2f", (System.nanoTime() - t0) / 1_000_000.0)
         if (clicked) {
             if (prefs.speakOnAccept()) {
@@ -189,10 +191,10 @@ class BookingAccessibilityService : AccessibilityService() {
                 tts?.speak(speechText, TextToSpeech.QUEUE_FLUSH, null, "ride_ok")
             }
             if (prefs.goToAutoOff() && prefs.goToEnabled()) prefs.setGoToEnabled(false)
-            val okLabel = "Accept (${ms}ms)"
+            val okLabel = buildRideLogText(activateFlowActive, activateMsStr, acceptMsStr, "ACCEPTED", "Total ${ms}ms")
             saveLog(booking, true, okLabel)
         } else {
-            val failLabel = "Miss (${ms}ms)"
+            val failLabel = buildRideLogText(activateFlowActive, activateMsStr, acceptMsStr, "MISS", "Total ${ms}ms")
             saveLog(booking, false, failLabel)
         }
     }
@@ -364,7 +366,7 @@ class BookingAccessibilityService : AccessibilityService() {
         val planLine = if (activateToggleOn) {
             if (!activateMs.isNullOrBlank()) "Activate plan clicked (${activateMs}ms)" else "Activate plan clicked"
         } else {
-            "Activate plan toggle off"
+            "Turned off"
         }
         val acceptLine = if (!acceptClickMs.isNullOrBlank()) "Accept click: ${acceptClickMs}ms" else "Accept click: N/A"
         val statusLine = "Status: $status"

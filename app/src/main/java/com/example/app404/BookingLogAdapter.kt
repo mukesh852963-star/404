@@ -42,11 +42,11 @@ class BookingLogAdapter : RecyclerView.Adapter<BookingLogAdapter.ViewHolder>() {
             binding.tvDropPickup.text = if (entity.fullCardText.isNotBlank()) entity.fullCardText else entity.dropPickup
 
             val cleanStatus = when {
-                entity.reason.contains("Monitor", ignoreCase = true) -> "WATCH  "
-                entity.reason.contains("Status: LOADING", ignoreCase = true) || entity.status.equals("LOADING", ignoreCase = true) -> "LOADING  "
-                entity.reason.contains("Status: MISS", ignoreCase = true) || entity.status.equals("MISS", ignoreCase = true) -> "MISS  "
-                entity.status.equals("ACCEPTED", ignoreCase = true) || entity.reason.contains("Status: ACCEPTED", ignoreCase = true) -> "ACCEPTED  "
-                else -> "DECLINED  "
+                entity.reason.contains("Monitor", ignoreCase = true) -> "Status: WATCH"
+                entity.reason.contains("Status: LOADING", ignoreCase = true) || entity.status.equals("LOADING", ignoreCase = true) -> "Status: LOADING"
+                entity.reason.contains("Status: MISS", ignoreCase = true) || entity.status.equals("MISS", ignoreCase = true) -> "Status: MISS"
+                entity.status.equals("ACCEPTED", ignoreCase = true) || entity.reason.contains("Status: ACCEPTED", ignoreCase = true) -> "Status: ACCEPTED"
+                else -> "Status: DECLINED"
             }
             binding.tvStatus.text = cleanStatus
             binding.tvStatus.setTextColor(
