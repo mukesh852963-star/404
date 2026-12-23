@@ -791,7 +791,7 @@ class BookingAccessibilityService : AccessibilityService() {
                 lastActivateDetailReason = "ACTIVATE_PLAN_ACTION_CLICKED"
                 true
             } else {
-                lastActivateDetailReason = "ACTIVATE_PLAN_FAILED ($gestureFail / ACTION_CLICK_FALSE)"
+                lastActivateDetailReason = if (gestureFail.contains("timeout", true)) "ACTIVATE_PLAN_GESTURE_TIMEOUT_450MS_ACTION_FALSE" else "ACTIVATE_PLAN_FAILED ($gestureFail / ACTION_CLICK_FALSE)"
                 false
             }
         }
