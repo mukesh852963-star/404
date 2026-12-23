@@ -43,20 +43,26 @@ class BookingLogAdapter : RecyclerView.Adapter<BookingLogAdapter.ViewHolder>() {
 
             val cleanStatus = when {
                 entity.reason.contains("Monitor", ignoreCase = true) -> "WATCH  "
-                entity.status.equals("ACCEPTED", ignoreCase = true) -> "ACCEPTED  "
+                entity.reason.contains("Status: LOADING", ignoreCase = true) || entity.status.equals("LOADING", ignoreCase = true) -> "LOADING  "
+                entity.reason.contains("Status: MISS", ignoreCase = true) || entity.status.equals("MISS", ignoreCase = true) -> "MISS  "
+                entity.status.equals("ACCEPTED", ignoreCase = true) || entity.reason.contains("Status: ACCEPTED", ignoreCase = true) -> "ACCEPTED  "
                 else -> "DECLINED  "
             }
             binding.tvStatus.text = cleanStatus
             binding.tvStatus.setTextColor(
                 when {
-                    entity.status.equals("ACCEPTED", ignoreCase = true) ->
-                        itemView.context.resources.getColor(R.color.green_accept, null)
                     entity.reason.contains("Monitor", ignoreCase = true) ->
                         android.graphics.Color.parseColor("#38BDF8")
+                    entity.reason.contains("Status: LOADING", ignoreCase = true) || entity.status.equals("LOADING", ignoreCase = true) ->
+                        android.graphics.Color.parseColor("#FACC15")
+                    entity.status.equals("ACCEPTED", ignoreCase = true) || entity.reason.contains("Status: ACCEPTED", ignoreCase = true) ->
+                        itemView.context.resources.getColor(R.color.green_accept, null)
                     else ->
                         itemView.context.resources.getColor(R.color.red_reject, null)
                 }
             )
+            binding.tvReason.maxLines = 8
+            binding.tvReason.setSingleLine(false)
             binding.tvReason.text = entity.reason
         }
     }

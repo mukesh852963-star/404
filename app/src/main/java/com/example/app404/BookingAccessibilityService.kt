@@ -61,6 +61,12 @@ class BookingAccessibilityService : AccessibilityService() {
     private var wakeLock: PowerManager.WakeLock? = null
     private var lastSignature = ""
     private var lastSignatureTime = 0L
+    private var inFlightSig = ""
+    private var inFlightUntil = 0L
+    private val gestureThread by lazy {
+        android.os.HandlerThread("App404GestureCb", android.os.Process.THREAD_PRIORITY_URGENT_DISPLAY).apply { start() }
+    }
+    private val gestureHandler by lazy { android.os.Handler(gestureThread.looper) }
 
     override fun onServiceConnected() {
         super.onServiceConnected()
@@ -151,6 +157,10 @@ class BookingAccessibilityService : AccessibilityService() {
                 Thread.onSpinWait()
             }
         }
+        val nowMs = System.currentTimeMillis()
+        if (sig == inFlightSig && nowMs < inFlightUntil) return
+        inFlightSig = sig
+        inFlightUntil = nowMs + 1400L
         val clicked = findAndClickRecursive(root, ACCEPT_PATTERN)
         val ms = String.format(Locale.US, "%.2f", (System.nanoTime() - t0) / 1_000_000.0)
         if (clicked) {
@@ -211,23 +221,23 @@ class BookingAccessibilityService : AccessibilityService() {
     private fun findAndClickRecursive(node: AccessibilityNodeInfo?, pattern: Regex): Boolean {
         if (node == null) return false
         val txt = (node.text?.toString() ?: node.contentDescription?.toString() ?: "").trim()
-        if (txt.isNotEmpty() && pattern.matches(txt)) {
+        if (txt.isNotEmpty() && pattern.matches(txt) && node.isVisibleToUser && node.isEnabled) {
             val rect = Rect()
             node.getBoundsInScreen(rect)
             var container: AccessibilityNodeInfo? = node.parent
             while (container != null) {
                 val pRect = Rect()
                 container.getBoundsInScreen(pRect)
-                if (container.isClickable && !pRect.isEmpty && pRect.width() >= rect.width()) {
+                if (container.isClickable && container.isEnabled && !pRect.isEmpty && pRect.width() <= (rect.width() * 1.25f).toInt() && pRect.height() <= (rect.height() * 1.8f).toInt()) {
                     rect.set(pRect)
                     break
                 }
                 container = container.parent
             }
             if (!rect.isEmpty) {
-                val tapped = tapRandomHumanPoint(rect)
+                val clickTarget = when { node.isClickable && node.isEnabled -> node; container?.isClickable == true && container.isEnabled -> container; else -> null }
+                val tapped = tapRandomHumanPointWithFallback(rect, clickTarget)
                 if (tapped) return true
-                val clickTarget = if (node.isClickable) node else container
                 if (clickTarget != null && clickTarget.isClickable) {
                     if (clickTarget.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK)) return true
                 }
@@ -293,9 +303,107 @@ class BookingAccessibilityService : AccessibilityService() {
             .build()
     }
 
-    private fun tapRandomHumanPoint(rect: Rect): Boolean {
-        val gesture = buildThumbImpressionGesture(rect, Random.nextLong(18L, 38L))
-        return dispatchGesture(gesture, null, null)
+    private fun dispatchConfirmedGesture(
+        rect: Rect,
+        fallbackNode: AccessibilityNodeInfo?,
+        durationMs: Long
+    ): Boolean {
+        val nodeOk = fallbackNode != null && fallbackNode.isVisibleToUser && fallbackNode.isEnabled
+        val gesture = buildThumbImpressionGesture(rect, durationMs)
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) {
+            return try {
+                nodeOk && fallbackNode!!.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK)
+            } catch (_: Throwable) { false }
+        }
+        val fallbackFired = java.util.concurrent.atomic.AtomicBoolean(false)
+        val cb = object : AccessibilityService.GestureResultCallback() {
+            override fun onCompleted(gestureDescription: GestureDescription?) {
+                inFlightUntil = 0L
+            }
+            override fun onCancelled(gestureDescription: GestureDescription?) {
+                if (nodeOk && fallbackFired.compareAndSet(false, true)) {
+                    try {
+                        fallbackNode!!.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK)
+                    } catch (_: Throwable) { }
+                }
+                inFlightUntil = 0L
+            }
+        }
+        val queued = try {
+            dispatchGesture(gesture, cb, gestureHandler)
+        } catch (_: Throwable) {
+            false
+        }
+        if (!queued) {
+            if (nodeOk && fallbackFired.compareAndSet(false, true)) {
+                return try {
+                    fallbackNode!!.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK)
+                } catch (_: Throwable) { false }
+            }
+            inFlightUntil = 0L
+            return false
+        }
+        return true
+    }
+
+    private fun tapRandomHumanPointWithFallback(
+        rect: Rect,
+        fallbackNode: AccessibilityNodeInfo?
+    ): Boolean = dispatchConfirmedGesture(rect, fallbackNode, Random.nextLong(44L, 72L))
+
+    private fun tapRandomHumanPoint(rect: Rect): Boolean =
+        dispatchConfirmedGesture(rect, null, Random.nextLong(44L, 72L))
+
+    private fun buildRideLogText(
+        activateToggleOn: Boolean,
+        activateMs: String?,
+        acceptClickMs: String?,
+        status: String,
+        declineOrDetail: String
+    ): String {
+        val planLine = if (activateToggleOn) {
+            if (!activateMs.isNullOrBlank()) "Activate plan clicked (${activateMs}ms)" else "Activate plan clicked"
+        } else {
+            "Activate plan toggle off"
+        }
+        val acceptLine = if (!acceptClickMs.isNullOrBlank()) "Accept click: ${acceptClickMs}ms" else "Accept click: N/A"
+        val statusLine = "Status: $status"
+        val parts = mutableListOf(planLine, acceptLine, statusLine)
+        if (declineOrDetail.isNotBlank()) parts.add(declineOrDetail)
+        return parts.joinToString("\n")
+    }
+
+    private fun saveLogPendingAndFinalize(
+        booking: ParsedBooking,
+        pendingReason: String,
+        finalize: suspend () -> Pair<Boolean, String>
+    ) {
+        serviceScope.launch {
+            var rowId = -1L
+            try {
+                rowId = dao.insert(
+                    BookingLogEntity(
+                        appName = booking.appName,
+                        fare = booking.fare ?: 0.0,
+                        pickupKm = booking.pickupKm,
+                        tripKm = booking.tripKm,
+                        dropPickup = booking.dropPickup,
+                        dropAddress = booking.dropAddress,
+                        pickupText = booking.pickupText,
+                        accepted = false,
+                        reason = pendingReason
+                    )
+                )
+            } catch (_: Throwable) { }
+            try {
+                val (finalAccepted, finalReason) = finalize()
+                if (rowId > 0L) {
+                    dao.updateStatusById(rowId, finalAccepted, finalReason)
+                } else {
+                    saveLog(booking, finalAccepted, finalReason)
+                }
+            } catch (_: Throwable) { }
+        }
     }
 
     private fun saveLog(booking: ParsedBooking, accepted: Boolean, reason: String) {
@@ -322,6 +430,7 @@ class BookingAccessibilityService : AccessibilityService() {
     override fun onDestroy() {
         instance = null
         try { tts?.stop(); tts?.shutdown(); if (wakeLock?.isHeld == true) wakeLock?.release() } catch (_: Throwable) { }
+        try { gestureThread.quitSafely() } catch (_: Throwable) { }
         super.onDestroy()
     }
 
@@ -360,12 +469,15 @@ class BookingAccessibilityService : AccessibilityService() {
         android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
             try {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                    val fallbackDone = java.util.concurrent.atomic.AtomicBoolean(false)
                     val cb = object : AccessibilityService.GestureResultCallback() {
                         override fun onCancelled(gestureDescription: GestureDescription?) {
-                            try { targetNode.performAction(AccessibilityNodeInfo.ACTION_CLICK) } catch (_: Throwable) { }
+                            if (targetNode.isVisibleToUser && targetNode.isEnabled && fallbackDone.compareAndSet(false, true)) {
+                                try { targetNode.performAction(AccessibilityNodeInfo.ACTION_CLICK) } catch (_: Throwable) { }
+                            }
                         }
                     }
-                    val ok = dispatchGesture(buildThumbImpressionGesture(rect, dur), cb, null)
+                    val ok = dispatchGesture(buildThumbImpressionGesture(rect, dur), cb, gestureHandler)
                     if (!ok) {
                         targetNode.performAction(AccessibilityNodeInfo.ACTION_CLICK)
                     }
@@ -530,7 +642,7 @@ class BookingAccessibilityService : AccessibilityService() {
             val dur = java.util.concurrent.ThreadLocalRandom.current().nextLong(48L, 88L)
             val gesture = buildThumbImpressionGesture(chosenRect, dur)
             thumbGestureOk = try {
-                dispatchGesture(gesture, null, null)
+                dispatchConfirmedGesture(chosenRect, null, dur)
             } catch (_: Throwable) {
                 false
             }

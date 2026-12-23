@@ -12,8 +12,11 @@ import kotlinx.coroutines.flow.asStateFlow
 @Dao
 interface BookingDao {
 
-    @Insert
-    suspend fun insert(entity: BookingLogEntity)
+    @androidx.room.Insert
+    suspend fun insert(entity: BookingLogEntity): Long
+
+    @Query("UPDATE booking_logs SET accepted = :accepted, reason = :reason WHERE id = :id")
+    suspend fun updateStatusById(id: Long, accepted: Boolean, reason: String)
 
     @Query("DELETE FROM booking_logs")
     suspend fun clearAll()
