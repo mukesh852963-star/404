@@ -64,7 +64,7 @@ class BookingLogAdapter : RecyclerView.Adapter<BookingLogAdapter.ViewHolder>() {
             binding.tvReason.maxLines = 8
             binding.tvReason.setSingleLine(false)
             binding.tvReason.text = entity.reason
-                .replace(Regex("(?m)^Status:\s*(ACCEPTED|MISS|DECLINED|LOADING|WATCH)\R?"), "")
+                .replace(Regex("""(?m)^Status:\s*(ACCEPTED|MISS|DECLINED|LOADING|WATCH)\R?"""), "")
                 .trim()
         }
     }
