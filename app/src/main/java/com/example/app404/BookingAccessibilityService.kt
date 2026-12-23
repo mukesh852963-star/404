@@ -169,12 +169,12 @@ class BookingAccessibilityService : AccessibilityService() {
         val gestureFirst = acceptForAppResult(booking.appName, freshRoot, "Accept")
         val gestureFailReason = if (!gestureFirst) lastClickFailReason else ""
         val actionClicked = if (!gestureFirst) findAndClickRecursive(freshRoot, ACCEPT_PATTERN) else false
-        val clicked = gestureFirst || actionClicked
+        val clicked = gestureFirst
         lastClickFailReason = when {
             gestureFirst -> "CONFIRMED: Accept gesture completed"
-            actionClicked -> "CONFIRMED_FALLBACK: Accept node ACTION_CLICK succeeded (gesture cancelled)"
-            gestureFailReason.isNotBlank() -> "CANCELLED: $gestureFailReason"
-            else -> "CANCELLED: Accept click not confirmed"
+            actionClicked -> "CANCELLED_STRICT: Accept gesture not confirmed (fallback ACTION_CLICK tried)"
+            gestureFailReason.isNotBlank() -> "CANCELLED_STRICT: $gestureFailReason"
+            else -> "CANCELLED_STRICT: Accept click not confirmed"
         }
         if (!clicked) {
             inFlightUntil = 0L
@@ -354,7 +354,9 @@ class BookingAccessibilityService : AccessibilityService() {
                         fallbackOk = try { fallbackNode.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK) } catch (_: Throwable) { false }
                         fallbackOk
                     } else false
-                    gestureOk.set(clickedFallback || fallbackOk)
+                    try { fallbackNode?.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK) } catch (_: Throwable) { }
+                    gestureOk.set(false)
+                    lastClickFailReason = "Gesture cancelled (fallback ACTION_CLICK unconfirmed)"
                     doneLatch.countDown()
                 }
             }
@@ -552,30 +554,33 @@ class BookingAccessibilityService : AccessibilityService() {
                             latch.countDown()
                         }
                         override fun onCancelled(gestureDescription: GestureDescription?) {
-                            var okClick = false
                             if (liveNode.isVisibleToUser && liveNode.isEnabled && fallbackDone.compareAndSet(false, true)) {
-                                okClick = try { liveNode.performAction(AccessibilityNodeInfo.ACTION_CLICK) } catch (_: Throwable) { false }
+                                try { liveNode.performAction(AccessibilityNodeInfo.ACTION_CLICK) } catch (_: Throwable) { }
                             }
-                            confirmed.set(okClick)
+                            confirmed.set(false)
+                            lastClickFailReason = "Thumb tap cancelled (fallback ACTION_CLICK unconfirmed)"
                             latch.countDown()
                         }
                     }
                     val ok = dispatchGesture(buildThumbImpressionGesture(liveRect, dur), cb, gestureHandler)
                     if (!ok) {
-                        var okClick = false
-                        if (fallbackDone.compareAndSet(false, true)) {
-                            okClick = try { liveNode.performAction(AccessibilityNodeInfo.ACTION_CLICK) } catch (_: Throwable) { false }
-                        }
-                        confirmed.set(okClick)
+                        if (liveNode.isVisibleToUser && liveNode.isEnabled && fallbackDone.compareAndSet(false, true)) {
+                                try { liveNode.performAction(AccessibilityNodeInfo.ACTION_CLICK) } catch (_: Throwable) { }
+                            }
+                            confirmed.set(false)
+                            lastClickFailReason = "Thumb tap cancelled (fallback ACTION_CLICK unconfirmed)"
                         latch.countDown()
                     }
                 } else {
-                    confirmed.set(try { liveNode.performAction(AccessibilityNodeInfo.ACTION_CLICK) } catch (_: Throwable) { false })
+                    try { liveNode.performAction(AccessibilityNodeInfo.ACTION_CLICK) } catch (_: Throwable) { }
+                    confirmed.set(false)
+                    lastClickFailReason = "Thumb tap node unavailable (fallback ACTION_CLICK unconfirmed)"
                     latch.countDown()
                 }
             } catch (_: Throwable) {
-                val okClick = try { targetNode.performAction(AccessibilityNodeInfo.ACTION_CLICK) } catch (_: Throwable) { false }
-                confirmed.set(okClick)
+                try { targetNode.performAction(AccessibilityNodeInfo.ACTION_CLICK) } catch (_: Throwable) { }
+                confirmed.set(false)
+                lastClickFailReason = "Thumb tap exception (fallback ACTION_CLICK unconfirmed)"
                 latch.countDown()
             }
         }, delay)
@@ -800,7 +805,7 @@ class BookingAccessibilityService : AccessibilityService() {
         val actClickStartNs = System.nanoTime()
         val actNode = rootNode?.let { findClickableAcceptNode(it, "Activate") }
         val clicked = findAndClickActivatePlanEveryRide(rootNode)
-        lastActivateFailReason = if (clicked) "Activate plan clicked" else if (actNode == null) "Activate plan not found" else "Activate plan click cancelled/failed"
+        lastActivateFailReason = if (clicked) "ACTIVATE_PLAN_DISPATCHED" else if (actNode == null) "ACTIVATE_PLAN_TARGET_ABSENT" else "ACTIVATE_PLAN_CANCELLED_OR_FAILED"
         if (!clicked) {
             lastActivateClickMs = null
             val ms = String.format(Locale.US, "%.2f", (System.nanoTime() - startNs) / 1_000_000.0)
@@ -843,6 +848,6 @@ class BookingAccessibilityService : AccessibilityService() {
         }
         waitAfterActivatePlan250Ms()
         val msStr = String.format(Locale.US, "%.2fms", (System.nanoTime() - startNs) / 1_000_000.0)
-        saveLog(booking, false, "Monitored match: Activate plan clicked ($msStr)")
+        saveLog(booking, false, "Monitored match: $lastActivateFailReason ($msStr)")
     }
 }
