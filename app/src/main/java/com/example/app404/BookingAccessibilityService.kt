@@ -388,9 +388,8 @@ class BookingAccessibilityService : AccessibilityService() {
                         pickupKm = booking.pickupKm,
                         tripKm = booking.tripKm,
                         dropPickup = booking.dropPickup,
-                        dropAddress = booking.dropAddress,
-                        pickupText = booking.pickupText,
-                        accepted = false,
+                        fullCardText = booking.fullCardText,
+                        status = "LOADING",
                         reason = pendingReason
                     )
                 )
