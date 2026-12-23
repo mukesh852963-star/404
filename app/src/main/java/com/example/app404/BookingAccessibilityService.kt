@@ -655,6 +655,18 @@ class BookingAccessibilityService : AccessibilityService() {
         }
     }
 
+    private fun findActivatePlanNodeAcrossWindows(
+        rootNode: android.view.accessibility.AccessibilityNodeInfo?
+    ): android.view.accessibility.AccessibilityNodeInfo? {
+        rootNode?.let { findClickableAcceptNode(it, "Activate") }?.let { return it }
+        val winList = try { windows } catch (_: Throwable) { emptyList() }
+        for (w in winList) {
+            val r = try { w?.root } catch (_: Throwable) { null } ?: continue
+            findClickableAcceptNode(r, "Activate")?.let { return it }
+        }
+        return null
+    }
+
     private fun findAndClickActivatePlanEveryRide(rootNode: android.view.accessibility.AccessibilityNodeInfo?): Boolean {
         val dm = try {
             resources.displayMetrics
@@ -803,7 +815,7 @@ class BookingAccessibilityService : AccessibilityService() {
             return true
         }
         val actClickStartNs = System.nanoTime()
-        val actNode = rootNode?.let { findClickableAcceptNode(it, "Activate") }
+        val actNode = findActivatePlanNodeAcrossWindows(rootNode)
         val clicked = findAndClickActivatePlanEveryRide(rootNode)
         lastActivateFailReason = if (clicked) "ACTIVATE_PLAN_DISPATCHED" else if (actNode == null) "ACTIVATE_PLAN_TARGET_ABSENT" else "ACTIVATE_PLAN_CANCELLED_OR_FAILED"
         if (!clicked) {
@@ -840,7 +852,7 @@ class BookingAccessibilityService : AccessibilityService() {
             saveLog(booking, false, "Monitored match ($msStr)")
             return
         }
-        val actNode = rootNode?.let { findClickableAcceptNode(it, "Activate") }
+        val actNode = findActivatePlanNodeAcrossWindows(rootNode)
         val clicked = if (actNode == null) false else findAndClickActivatePlanEveryRide(rootNode)
         lastActivateFailReason = when {
             actNode == null -> "ACTIVATE_PLAN_TARGET_ABSENT"
