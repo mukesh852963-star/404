@@ -38,60 +38,73 @@ class RuleEngine(private val prefs: RulesPrefs) {
             return "Extra Tip ₹0 < Min ₹${fmt(prefs.minExtraTip())}"
         }
 
-        // 4. Travel Distance
+        // 4. Travel Distance (strict: missing tripKm cannot bypass)
+        if (booking.tripKm <= 0.0 && (prefs.minTripKm() > 0f || prefs.perKmEnabled())) {
+            return "Rules not matched: Trip distance unreadable"
+        }
         if (booking.tripKm > 0.0) {
-            if (booking.tripKm < prefs.minTripKm()) return "Trip ${fmt(booking.tripKm)}km < Min ${fmt(prefs.minTripKm())}km"
-            if (booking.tripKm > prefs.maxTripKm()) return "Trip ${fmt(booking.tripKm)}km > Max ${fmt(prefs.maxTripKm())}km"
+            if (booking.tripKm < prefs.minTripKm()) return "Rules not matched: Trip ${fmt(booking.tripKm)}km < Min ${fmt(prefs.minTripKm())}km"
+            if (booking.tripKm > prefs.maxTripKm()) return "Rules not matched: Trip ${fmt(booking.tripKm)}km > Max ${fmt(prefs.maxTripKm())}km"
         }
 
         // 5. Pickup Distance
-        if (prefs.pickupActive() && booking.pickupKm > 0.0 && booking.pickupKm > prefs.maxPickupKm()) {
-            return "Pickup ${fmt(booking.pickupKm)}km > Max ${fmt(prefs.maxPickupKm())}km"
+        if (prefs.pickupActive()) {
+            if (booking.pickupKm <= 0.0) return "Rules not matched: Pickup distance unreadable"
+            if (booking.pickupKm > prefs.maxPickupKm()) return "Rules not matched: Pickup ${fmt(booking.pickupKm)}km > Max ${fmt(prefs.maxPickupKm())}km"
         }
 
         // 6. Total Earning Filter
         val fare = booking.fare
-        if (prefs.earningFilterEnabled() && fare != null && fare > 0.0) {
-            if (fare < prefs.minFare()) return "Total Fare ₹${fmt(fare)} < Min ₹${fmt(prefs.minFare())}"
-            if (fare > prefs.maxFare()) return "Total Fare ₹${fmt(fare)} > Max ₹${fmt(prefs.maxFare())}"
+        if (prefs.earningFilterEnabled()) {
+            if (fare == null || fare <= 0.0) return "Rules not matched: Fare unreadable (Earning filter ON)"
+            if (fare < prefs.minFare()) return "Rules not matched: Total Fare ₹${fmt(fare)} < Min ₹${fmt(prefs.minFare())}"
+            if (fare > prefs.maxFare()) return "Rules not matched: Total Fare ₹${fmt(fare)} > Max ₹${fmt(prefs.maxFare())}"
         }
 
-        // 7. Per-Km Rate Check (₹8/km floor)
-        if (prefs.perKmEnabled() && fare != null && fare > 0.0 && booking.tripKm > 0.0) {
+        // 7. Per-Km Rate Check (strict: ₹8/km floor)
+        if (prefs.perKmEnabled()) {
+            if (fare == null || fare <= 0.0 || booking.tripKm <= 0.0) {
+                return "Rules not matched: Rate unreadable (fare/tripKm missing)"
+            }
             val minRate = prefs.minPerKmRate().coerceAtLeast(8.0f)
             val rate = fare / booking.tripKm
-            if (rate < minRate) return "Rate ₹${fmt(rate)}/km < ₹${fmt(minRate)}/km"
+            if (rate < minRate) return "Rules not matched: Rate ₹${fmt(rate)}/km < ₹${fmt(minRate)}/km"
         }
 
-        // PRIORITY 1: Strict separate Pickup Block vs Drop Block checks
-        val rawPickupField = booking.pickupText.ifBlank {
-            booking.dropPickup.lines().firstOrNull { line ->
-                val l = line.trim().lowercase()
-                l.startsWith("pickup:") || l.startsWith("pickup ") || l.startsWith("from:") || l.startsWith("from ")
-            }?.substringAfter(":")?.trim().orEmpty()
-        }.lowercase()
+        // PRIORITY 1: Separate Pickup vs Drop extraction & independent checks
+        val labeledPickup = booking.dropPickup.lines().firstOrNull { line ->
+            val l = line.trim().lowercase()
+            l.startsWith("pickup:") || l.startsWith("pickup ") || l.startsWith("from:") || l.startsWith("from ")
+        }?.substringAfter(":")?.trim().orEmpty()
 
-        val rawDropField = booking.dropText.ifBlank {
-            booking.dropPickup.lines().firstOrNull { line ->
-                val l = line.trim().lowercase()
-                l.startsWith("drop:") || l.startsWith("drop ") || l.startsWith("to:") || l.startsWith("to ")
-            }?.substringAfter(":")?.trim().orEmpty()
-        }.lowercase()
+        val labeledDrop = booking.dropPickup.lines().firstOrNull { line ->
+            val l = line.trim().lowercase()
+            l.startsWith("drop:") || l.startsWith("drop ") || l.startsWith("to:") || l.startsWith("to ")
+        }?.substringAfter(":")?.trim().orEmpty()
 
-        val pickupMatchScope = rawPickupField.ifBlank { pickupLower }
-        val dropMatchScope = rawDropField.ifBlank { dropLower }
+        val pickupMatchScope = listOf(booking.pickupText, labeledPickup, pickupLower)
+            .firstOrNull { it.isNotBlank() }?.trim()?.lowercase().orEmpty()
 
-        if (prefs.blockedPickupEnabled() && pickupMatchScope.isNotEmpty()) {
+        val dropMatchScope = listOf(booking.dropText, labeledDrop, dropLower)
+            .firstOrNull { it.isNotBlank() }?.trim()?.lowercase().orEmpty()
+
+        if (prefs.blockedPickupEnabled()) {
             val blockedPickups = parseActiveList(prefs.allowedPickupAreas())
+            if (pickupMatchScope.isBlank()) {
+                return "Rules not matched: Pickup address unreadable (Blocked Pickup ON)"
+            }
             for (bp in blockedPickups) {
-                if (pickupMatchScope.contains(bp)) return "Blocked pickup matched: $bp"
+                if (pickupMatchScope.contains(bp)) return "Rules not matched: Blocked pickup '$bp'"
             }
         }
 
-        if (prefs.blockedAreasEnabled() && dropMatchScope.isNotEmpty()) {
+        if (prefs.blockedAreasEnabled()) {
             val blockedDrops = parseActiveList(prefs.blockedAreas())
+            if (dropMatchScope.isBlank()) {
+                return "Rules not matched: Drop address unreadable (Blocked Drop ON)"
+            }
             for (bd in blockedDrops) {
-                if (dropMatchScope.contains(bd)) return "Blocked drop matched: $bd"
+                if (dropMatchScope.contains(bd)) return "Rules not matched: Blocked drop '$bd'"
             }
         }
 
