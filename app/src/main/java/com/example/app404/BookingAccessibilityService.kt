@@ -65,6 +65,7 @@ class BookingAccessibilityService : AccessibilityService() {
     private var inFlightSig = ""
     private var inFlightUntil = 0L
     private var lastClickFailReason: String = "Click cancelled/failed"
+    private var lastActivateFailReason: String = "Activate plan click cancelled/failed"
     private val gestureThread by lazy {
         android.os.HandlerThread("App404GestureCb", android.os.Process.THREAD_PRIORITY_URGENT_DISPLAY).apply { start() }
     }
@@ -166,8 +167,15 @@ class BookingAccessibilityService : AccessibilityService() {
         val freshRoot = rootInActiveWindow ?: root
         lastClickFailReason = "Accept click cancelled/failed"
         val gestureFirst = acceptForAppResult(booking.appName, freshRoot, "Accept")
+        val gestureFailReason = if (!gestureFirst) lastClickFailReason else ""
         val actionClicked = if (!gestureFirst) findAndClickRecursive(freshRoot, ACCEPT_PATTERN) else false
         var clicked = gestureFirst || actionClicked
+        lastClickFailReason = when {
+            gestureFirst -> "Accept gesture confirmed"
+            actionClicked -> "Accept fallback node clicked"
+            gestureFailReason.isNotBlank() -> "$gestureFailReason; fallback click failed"
+            else -> "Accept click cancelled/failed"
+        }
         if (!clicked) {
             inFlightUntil = 0L
         }
@@ -790,17 +798,15 @@ class BookingAccessibilityService : AccessibilityService() {
             return true
         }
         val actClickStartNs = System.nanoTime()
+        val actNode = rootNode?.let { findClickableAcceptNode(it, "Activate") }
         val clicked = findAndClickActivatePlanEveryRide(rootNode)
+        lastActivateFailReason = if (clicked) "Activate plan clicked" else if (actNode == null) "Activate plan not found" else "Activate plan click cancelled/failed"
         if (!clicked) {
             lastActivateClickMs = null
             val ms = String.format(Locale.US, "%.2f", (System.nanoTime() - startNs) / 1_000_000.0)
             val b = booking
             if (b != null) {
-                val actReason = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.N) {
-                    "Activate plan click cancelled/failed"
-                } else {
-                    "Activate plan not found"
-                }
+                val actReason = lastActivateFailReason
                 if (isMonitorMode) {
                     saveLog(b, false, "Monitored match: $actReason (${ms}ms)")
                 } else {
