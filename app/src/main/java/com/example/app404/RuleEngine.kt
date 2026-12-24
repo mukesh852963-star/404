@@ -89,26 +89,30 @@ class RuleEngine(private val prefs: RulesPrefs) {
         val pickupMatchScope = listOf(booking.pickupText, labeledPickup, pickupLower, linePickupFallback)
             .firstOrNull { it.isNotBlank() }?.trim()?.lowercase().orEmpty()
 
-        val dropMatchScope = listOf(booking.dropText, labeledDrop, dropLower, lineDropFallback)
-            .firstOrNull { it.isNotBlank() }?.trim()?.lowercase().orEmpty()
+        val dropMatchScope = listOf(booking.dropText, labeledDrop, dropLower, lineDropFallback, booking.dropPickup)
+            .map { it.trim() }
+            .filter { it.isNotBlank() }
+            .distinct()
+            .joinToString(" | ")
+            .lowercase()
 
         if (prefs.blockedPickupEnabled()) {
             val blockedPickups = parseActiveList(prefs.allowedPickupAreas())
             if (pickupMatchScope.isBlank()) {
-                return "Decline [Blocked Pickup]: Rule active (${blockedPickups.joinToString("/")}) | Card pickup text unavailable"
+                return "Decline [Blocked Pickup]: Card pickup text unavailable"
             }
             for (bp in blockedPickups) {
-                if (pickupMatchScope.contains(bp)) return "Decline [Blocked Pickup]: Rule blocked '$bp' | Card pickup matched '$pickupMatchScope'"
+                if (pickupMatchScope.contains(bp.lowercase())) return "Decline [Blocked Pickup]: Matched '$bp'"
             }
         }
 
         if (prefs.blockedAreasEnabled()) {
             val blockedDrops = parseActiveList(prefs.blockedAreas())
             if (dropMatchScope.isBlank()) {
-                return "Decline [Blocked Drop]: Rule active (${blockedDrops.joinToString("/")}) | Card drop text unavailable"
+                return "Decline [Blocked Drop]: Card drop text unavailable"
             }
             for (bd in blockedDrops) {
-                if (dropMatchScope.contains(bd)) return "Decline [Blocked Drop]: Rule blocked '$bd' | Card drop matched '$dropMatchScope'"
+                if (dropMatchScope.contains(bd.lowercase())) return "Decline [Blocked Drop]: Matched '$bd'"
             }
         }
 
@@ -116,8 +120,8 @@ class RuleEngine(private val prefs: RulesPrefs) {
         if (prefs.goToEnabled()) {
             val targets = parseActiveList(prefs.allowedDropAreas())
             if (targets.isEmpty()) return "Decline [Go-To]: Rule targets=empty | Go-To ON without location"
-            if (dropMatchScope.isBlank()) return "Decline [Go-To]: Rule targets=${targets.joinToString("/")} | Card drop text unavailable"
-            if (targets.none { dropMatchScope.contains(it) }) {
+            if (dropMatchScope.isBlank()) return "Decline [Go-To]: Card drop text unavailable"
+            if (targets.none { dropMatchScope.contains(it.lowercase()) }) {
                 val label = dropLower.ifBlank { booking.dropPickup.replace("\n", " ") }
                 return "Decline [Go-To]: Rule targets=${targets.joinToString("/")} | Card drop '$label'"
             }
