@@ -135,22 +135,24 @@ class BookingAccessibilityService : AccessibilityService() {
         lastSignature = sig
         lastSignatureTime = now
 
+        val ruleStartNs = System.nanoTime()
         val rejectReason = ruleEngine.evaluate(booking)
+        val ruleMsStr = String.format(Locale.US, "%.2f", (System.nanoTime() - ruleStartNs) / 1_000_000.0)
         if (rejectReason != null) {
             val ms = String.format(Locale.US, "%.2f", (System.nanoTime() - t0) / 1_000_000.0)
-            saveLog(booking, false, "$rejectReason (${ms}ms)")
+            saveLog(booking, false, "$rejectReason (${ms}ms)", t0)
             return
         }
 
         if (prefs.serviceMode().equals("MONITOR", true) || prefs.monitorMode()) {
-            evaluateMonitorActivatePlanAndLog(booking, root, t0)
+            evaluateMonitorActivatePlanAndLog(booking, root, t0, ruleMsStr)
             return
         }
 
         val activateFlowActive = isEighteenPerKmToggleEnabled()
         var activateMsStr: String? = null
         if (activateFlowActive) {
-            if (!enforceActivatePlanAfterRules(booking, root, t0, false)) {
+            if (!enforceActivatePlanAfterRules(booking, root, t0, false, ruleMsStr)) {
                 return
             }
             activateMsStr = if (shouldBypassActivatePlanForRate20(booking)) {
@@ -208,11 +210,11 @@ class BookingAccessibilityService : AccessibilityService() {
                 tts?.speak(speechText, TextToSpeech.QUEUE_FLUSH, null, "ride_ok")
             }
             if (prefs.goToAutoOff() && prefs.goToEnabled()) prefs.setGoToEnabled(false)
-            val okLabel = buildRideLogText(activateFlowActive, activateMsStr, acceptMsStr, "ACCEPTED", "$lastClickFailReason | Total ${ms}ms")
-            saveLog(booking, true, okLabel)
+            val okLabel = "rule: ${ruleMsStr}ms | act: ${activateMsStr ?: "OFF"} | wait: ${if (activateFlowActive) "250ms" else "0ms"} | accept: ${acceptMsStr}ms | " + buildRideLogText(activateFlowActive, activateMsStr, acceptMsStr, "ACCEPTED", "$lastClickFailReason | Total ${ms}ms")
+            saveLog(booking, true, okLabel, t0)
         } else {
-            val failLabel = buildRideLogText(activateFlowActive, activateMsStr, acceptMsStr, "MISS", "$lastClickFailReason | Total ${ms}ms")
-            saveLog(booking, false, failLabel)
+            val failLabel = "rule: ${ruleMsStr}ms | act: ${activateMsStr ?: "OFF"} | wait: ${if (activateFlowActive) "250ms" else "0ms"} | accept: ${acceptMsStr}ms | " + buildRideLogText(activateFlowActive, activateMsStr, acceptMsStr, "MISS", "$lastClickFailReason | Total ${ms}ms")
+            saveLog(booking, false, failLabel, t0)
         }
     }
 
@@ -434,9 +436,10 @@ class BookingAccessibilityService : AccessibilityService() {
         }
     }
 
-    private fun saveLog(booking: ParsedBooking, accepted: Boolean, reason: String) {
+    private fun saveLog(booking: ParsedBooking, accepted: Boolean, reason: String, t0Ns: Long? = null) {
         serviceScope.launch {
             try {
+                val dbStartNs = System.nanoTime()
                 dao.insert(
                     BookingLogEntity(
                         appName = booking.appName,
@@ -487,22 +490,22 @@ class BookingAccessibilityService : AccessibilityService() {
             "uber" -> acceptUber(root, buttonLabel)
             "rapido" -> acceptRapido(root, buttonLabel)
             "ola" -> acceptOla(root, buttonLabel)
-            else -> performHumanThumbTap(root, buttonLabel, delayRangeMs = 200L..380L)
+            else -> performHumanThumbTap(root, buttonLabel, delayRangeMs = 0L..0L)
         }
     }
 
     private fun acceptUber(root: AccessibilityNodeInfo, buttonLabel: String?) {
         // Uber Match / Accept bottom-sheet button: slight reaction pause + thumb tap
-        performHumanThumbTap(root, buttonLabel ?: "Match", delayRangeMs = 190L..360L)
+        performHumanThumbTap(root, buttonLabel ?: "Match", delayRangeMs = 0L..0L)
     }
 
     private fun acceptRapido(root: AccessibilityNodeInfo, buttonLabel: String?) {
         // Rapido Captain Accept button: thumb-zone randomized pixel gesture
-        performHumanThumbTap(root, buttonLabel ?: "Accept", delayRangeMs = 170L..340L)
+        performHumanThumbTap(root, buttonLabel ?: "Accept", delayRangeMs = 0L..0L)
     }
 
     private fun acceptOla(root: AccessibilityNodeInfo, buttonLabel: String?) {
-        performHumanThumbTap(root, buttonLabel ?: "Accept", delayRangeMs = 210L..410L)
+        performHumanThumbTap(root, buttonLabel ?: "Accept", delayRangeMs = 0L..0L)
     }
 
     private fun performHumanThumbTap(root: AccessibilityNodeInfo, label: String?, delayRangeMs: LongRange): Boolean {
@@ -510,8 +513,7 @@ class BookingAccessibilityService : AccessibilityService() {
         val rect = Rect(); targetNode.getBoundsInScreen(rect)
         if (rect.width() <= 4 || rect.height() <= 4) return false
         if (!targetNode.isVisibleToUser || !targetNode.isEnabled) return false
-        val isBoost = prefs.allowPostServer()
-        val delay = if (isBoost) Random.nextLong(10L, 21L) else Random.nextLong(delayRangeMs.first, delayRangeMs.last + 1)
+        val delay = 0L
         val dur = Random.nextLong(15L, 26L)
         val ok = try {
             if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.N) {
@@ -713,7 +715,7 @@ class BookingAccessibilityService : AccessibilityService() {
                 lastActivateDetailReason = "ACTIVATE_PLAN_ACTION_CLICKED"
                 true
             } else {
-                lastActivateDetailReason = if (gestureFail.contains("timeout", true)) "ACTIVATE_PLAN_GESTURE_TIMEOUT_450MS_ACTION_FALSE" else "ACTIVATE_PLAN_FAILED ($gestureFail / ACTION_CLICK_FALSE)"
+                lastActivateDetailReason = "ACTIVATE_PLAN_FAILED ($gestureFail / ACTION_CLICK_FALSE)"
                 false
             }
         }
@@ -743,7 +745,8 @@ class BookingAccessibilityService : AccessibilityService() {
         booking: ParsedBooking?,
         rootNode: android.view.accessibility.AccessibilityNodeInfo?,
         startNs: Long,
-        isMonitorMode: Boolean
+        isMonitorMode: Boolean,
+        ruleMsStr: String = "0.00"
     ): Boolean {
         if (!isEighteenPerKmToggleEnabled()) {
             return true
@@ -762,14 +765,14 @@ class BookingAccessibilityService : AccessibilityService() {
             if (b != null) {
                 val actReason = lastActivateFailReason
                 if (isMonitorMode) {
-                    saveLog(b, false, "Monitored match | t0->act: ${lastActivateClickMs ?: "0.00"}ms | wait: 250ms | total: ${ms}ms")
+                    saveLog(b, false, "Monitored match | rule: ${ruleMsStr}ms | act: ${lastActivateClickMs ?: "NONE"}ms | wait: 250ms | total: ${ms}ms")
                 } else {
-                    saveLog(b, false, "Act click | t0->act: ${lastActivateClickMs ?: "0.00"}ms | wait: 250ms | total: ${ms}ms")
+                    saveLog(b, false, "Act click | rule: ${ruleMsStr}ms | act: ${lastActivateClickMs ?: "NONE"}ms | wait: 250ms | total: ${ms}ms")
                 }
             }
             return false
         }
-        lastActivateClickMs = String.format(Locale.US, "%.2f", (System.nanoTime() - actClickStartNs) / 1_000_000.0)
+        lastActivateClickMs = String.format(Locale.US, "%.2f", (System.nanoTime() - startNs) / 1_000_000.0)
         waitAfterActivatePlan250Ms()
         return true
     }
@@ -781,24 +784,25 @@ class BookingAccessibilityService : AccessibilityService() {
     ) {
         if (!isEighteenPerKmToggleEnabled()) {
             val msStr = String.format(Locale.US, "%.2fms", (System.nanoTime() - startNs) / 1_000_000.0)
-            saveLog(booking, false, "Monitored match ($msStr)")
+            saveLog(booking, false, "Monitored match | rule: ${ruleMsStr}ms | mon: $msStr", startNs)
             return
         }
         if (shouldBypassActivatePlanForRate20(booking)) {
             val msStr = String.format(Locale.US, "%.2fms", (System.nanoTime() - startNs) / 1_000_000.0)
-            saveLog(booking, false, "Monitored match ($msStr)")
+            saveLog(booking, false, "Monitored match | rule: ${ruleMsStr}ms | mon: $msStr", startNs)
             return
         }
         val actNode = findActivatePlanNodeAcrossWindows(rootNode)
         val clicked = if (actNode == null) false else findAndClickActivatePlanEveryRide(rootNode)
+        lastActivateClickMs = String.format(Locale.US, "%.2f", (System.nanoTime() - startNs) / 1_000_000.0)
         lastActivateFailReason = if (actNode == null && !clicked) "ACTIVATE_PLAN_NOT_FOUND" else lastActivateDetailReason
         if (!clicked) {
             val ms = String.format(Locale.US, "%.2f", (System.nanoTime() - startNs) / 1_000_000.0)
-            saveLog(booking, false, "Declined: $lastActivateFailReason (${ms}ms)")
+            saveLog(booking, false, "Declined: $lastActivateFailReason | rule: ${ruleMsStr}ms | mon: ${ms}ms", startNs)
             return
         }
         waitAfterActivatePlan250Ms()
         val msStr = String.format(Locale.US, "%.2fms", (System.nanoTime() - startNs) / 1_000_000.0)
-        saveLog(booking, false, "Monitored match | t0->act: ${lastActivateClickMs ?: "0.00"}ms | wait: 250ms | total: $msStr")
+        saveLog(booking, false, "Monitored match | rule: ${ruleMsStr}ms | act: ${lastActivateClickMs ?: "NONE"}ms | wait: 250ms | mon: $msStr", startNs)
     }
 }
