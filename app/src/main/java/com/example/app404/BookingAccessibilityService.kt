@@ -780,7 +780,8 @@ class BookingAccessibilityService : AccessibilityService() {
     private fun evaluateMonitorActivatePlanAndLog(
         booking: ParsedBooking,
         rootNode: android.view.accessibility.AccessibilityNodeInfo?,
-        startNs: Long
+        startNs: Long,
+        ruleMsStr: String = "0.00"
     ) {
         if (!isEighteenPerKmToggleEnabled()) {
             val msStr = String.format(Locale.US, "%.2fms", (System.nanoTime() - startNs) / 1_000_000.0)
