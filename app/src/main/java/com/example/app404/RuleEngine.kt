@@ -89,7 +89,22 @@ class RuleEngine(private val prefs: RulesPrefs) {
         val pickupMatchScope = listOf(booking.pickupText, labeledPickup, pickupLower, linePickupFallback)
             .firstOrNull { it.isNotBlank() }?.trim()?.lowercase().orEmpty()
 
-        val dropMatchScope = listOf(booking.dropText, labeledDrop, dropLower, lineDropFallback)
+        val cardDropFallback = booking.fullCardText.lines()
+            .map { it.trim() }
+            .filter { line ->
+                if (line.length < 6) return@filter false
+                val l = line.lowercase()
+                !l.startsWith("accept") &&
+                    !l.startsWith("reject") &&
+                    !l.startsWith("decline") &&
+                    !l.startsWith("₹") &&
+                    !l.matches(Regex("""^[0-9.\s]+(km|kms|m|min|mins)$""", RegexOption.IGNORE_CASE)) &&
+                    l != "auto" && l != "auto boost" && l != "bike" && l != "cab" && l != "parcel"
+            }
+            .lastOrNull { line -> !line.equals(pickupMatchScope, ignoreCase = true) }
+            .orEmpty()
+
+        val dropMatchScope = listOf(booking.dropText, labeledDrop, dropLower, lineDropFallback, cardDropFallback)
             .firstOrNull { it.isNotBlank() }?.trim()?.lowercase().orEmpty()
 
         if (prefs.blockedPickupEnabled()) {
