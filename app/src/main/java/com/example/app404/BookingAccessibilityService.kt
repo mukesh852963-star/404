@@ -159,7 +159,7 @@ class BookingAccessibilityService : AccessibilityService() {
                 "Bypassed (>=20/km)"
             } else {
                 val actDoneNs = System.nanoTime()
-                val actClickNs = (actDoneNs - 250_000_000L).coerceAtLeast(t0)
+                val actClickNs = (actDoneNs - 500_000_000L).coerceAtLeast(t0)
                 String.format(Locale.US, "%.2f", (actClickNs - t0) / 1_000_000.0)
             }
         }
@@ -210,10 +210,10 @@ class BookingAccessibilityService : AccessibilityService() {
                 tts?.speak(speechText, TextToSpeech.QUEUE_FLUSH, null, "ride_ok")
             }
             if (prefs.goToAutoOff() && prefs.goToEnabled()) prefs.setGoToEnabled(false)
-            val okLabel = "rule: ${ruleMsStr}ms | act: ${activateMsStr ?: "OFF"} | wait: ${if (activateFlowActive) "250ms" else "0ms"} | accept: ${acceptMsStr}ms | " + buildRideLogText(activateFlowActive, activateMsStr, acceptMsStr, "ACCEPTED", "$lastClickFailReason | Total ${ms}ms")
+            val okLabel = "rule: ${ruleMsStr}ms | act: ${activateMsStr ?: "OFF"} | wait: ${if (activateFlowActive && activateMsStr != "Bypassed (>=20/km)") "500ms" else "0ms"} | accept: ${acceptMsStr}ms | " + buildRideLogText(activateFlowActive, activateMsStr, acceptMsStr, "ACCEPTED", "$lastClickFailReason | Total ${ms}ms")
             saveLog(booking, true, okLabel, t0)
         } else {
-            val failLabel = "rule: ${ruleMsStr}ms | act: ${activateMsStr ?: "OFF"} | wait: ${if (activateFlowActive) "250ms" else "0ms"} | accept: ${acceptMsStr}ms | " + buildRideLogText(activateFlowActive, activateMsStr, acceptMsStr, "MISS", "$lastClickFailReason | Total ${ms}ms")
+            val failLabel = "rule: ${ruleMsStr}ms | act: ${activateMsStr ?: "OFF"} | wait: ${if (activateFlowActive && activateMsStr != "Bypassed (>=20/km)") "500ms" else "0ms"} | accept: ${acceptMsStr}ms | " + buildRideLogText(activateFlowActive, activateMsStr, acceptMsStr, "MISS", "$lastClickFailReason | Total ${ms}ms")
             saveLog(booking, false, failLabel, t0)
         }
     }
@@ -765,9 +765,9 @@ class BookingAccessibilityService : AccessibilityService() {
             if (b != null) {
                 val actReason = lastActivateFailReason
                 if (isMonitorMode) {
-                    saveLog(b, false, "Monitored match | rule: ${ruleMsStr}ms | act: ${lastActivateClickMs ?: "NONE"}ms | wait: 250ms | total: ${ms}ms")
+                    saveLog(b, false, "Monitored match | rule: ${ruleMsStr}ms | act: ${lastActivateClickMs ?: "NONE"}ms | wait: 500ms | total: ${ms}ms")
                 } else {
-                    saveLog(b, false, "Act click | rule: ${ruleMsStr}ms | act: ${lastActivateClickMs ?: "NONE"}ms | wait: 250ms | total: ${ms}ms")
+                    saveLog(b, false, "Act click | rule: ${ruleMsStr}ms | act: ${lastActivateClickMs ?: "NONE"}ms | wait: 500ms | total: ${ms}ms")
                 }
             }
             return false
@@ -804,6 +804,6 @@ class BookingAccessibilityService : AccessibilityService() {
         }
         waitAfterActivatePlan250Ms()
         val msStr = String.format(Locale.US, "%.2fms", (System.nanoTime() - startNs) / 1_000_000.0)
-        saveLog(booking, false, "Monitored match | rule: ${ruleMsStr}ms | act: ${lastActivateClickMs ?: "NONE"}ms | wait: 250ms | mon: $msStr", startNs)
+        saveLog(booking, false, "Monitored match | rule: ${ruleMsStr}ms | act: ${lastActivateClickMs ?: "NONE"}ms | wait: 500ms | mon: $msStr", startNs)
     }
 }
