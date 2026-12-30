@@ -158,9 +158,7 @@ class BookingAccessibilityService : AccessibilityService() {
             activateMsStr = if (shouldBypassActivatePlanForRate20(booking)) {
                 "Bypassed (>=20/km)"
             } else {
-                val actDoneNs = System.nanoTime()
-                val actClickNs = (actDoneNs - 500_000_000L).coerceAtLeast(t0)
-                String.format(Locale.US, "%.2f", (actClickNs - t0) / 1_000_000.0)
+                lastActivateClickMs ?: "0.00"
             }
         }
         val nowMs = System.currentTimeMillis()
