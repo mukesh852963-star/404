@@ -52,7 +52,7 @@ class BookingParser {
         val commonNoise = setOf(
             "reject", "decline", "skip", "cancel", "close", "dismiss", "pass",
             "accept", "accept ride", "confirm", "confirm ride", "take ride", "match",
-            "services", "go to", "auto boost", "online", "offline", "auto", "bike", "cab", "parcel", "cash", "postpaid"
+            "services", "go to", "auto boost", "auto priority", "online", "offline", "auto", "bike", "cab", "parcel", "cash", "postpaid"
         )
         val addrs = lines.map { it.trim() }.filter { line ->
             val l = line.lowercase()
@@ -179,7 +179,7 @@ class BookingParser {
         if (totalFare == null && pickupKm == 0.0 && tripKm == 0.0) return null
 
         val rapidoNoise = setOf(
-            "services", "go to", "auto boost", "online", "offline", "accept", "accept ride",
+            "services", "go to", "auto boost", "auto priority", "online", "offline", "accept", "accept ride",
             "reject", "decline", "skip", "cancel", "close", "dismiss", "pass",
             "auto", "bike", "cab", "parcel", "order", "orders", "cash", "postpaid", "online payment"
         )
@@ -351,7 +351,12 @@ class BookingParser {
             l.contains("bonus") ||
             l.matches(Regex("""^\d+\s+orders?$""", RegexOption.IGNORE_CASE)) ||
             l == "orders" ||
-            l == "order"
+            l == "order" ||
+            l == "stop" ||
+            l == "stops" ||
+            l.matches(Regex("""^\d+\s+stops?$""", RegexOption.IGNORE_CASE)) ||
+            l.contains("multi-stop") ||
+            l.contains("multi stop")
     }
 
     private fun detectBookingType(text: String): String = when {
