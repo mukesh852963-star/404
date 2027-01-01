@@ -171,12 +171,14 @@ class BookingAccessibilityService : AccessibilityService() {
         val gestureFailReason = if (!gestureFirst) lastClickFailReason else ""
         val actionClicked = if (!gestureFirst) findAndClickRecursive(freshRoot, ACCEPT_PATTERN) else false
         val clicked = gestureFirst
-        lastClickFailReason = when {
-            gestureFirst -> "CONFIRMED: Accept gesture completed"
-            actionClicked -> "CANCELLED_STRICT: Accept gesture not confirmed (fallback ACTION_CLICK tried)"
-            gestureFailReason.isNotBlank() -> "CANCELLED_STRICT: $gestureFailReason"
-            else -> "CANCELLED_STRICT: Accept click not confirmed"
+        val clickDetailReason = when {
+            gestureFirst && gestureFailReason.isNotBlank() -> "DISPATCHED_UNVERIFIED: $gestureFailReason"
+            gestureFirst -> "DISPATCHED_UNVERIFIED: Accept gesture queued"
+            actionClicked -> "MISS_FALLBACK: gesture not confirmed (ACTION_CLICK tried)"
+            gestureFailReason.isNotBlank() -> "MISS: $gestureFailReason"
+            else -> "MISS: Accept click not confirmed"
         }
+        lastClickFailReason = clickDetailReason
         if (!clicked) {
             inFlightUntil = 0L
         }
@@ -363,16 +365,24 @@ class BookingAccessibilityService : AccessibilityService() {
             }
         }
         val queued = try {
-            dispatchGesture(gesture, null, gestureHandler)
+            dispatchGesture(gesture, trackedCb, gestureHandler)
         } catch (_: Throwable) {
             false
         }
-        if (!queued && nodeOk) {
-            return try {
-                fallbackNode!!.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK)
-            } catch (_: Throwable) { false }
+        if (!queued) {
+            gestureOk.set(false)
+            doneLatch.countDown()
+            if (nodeOk) {
+                val fbOk = try {
+                    fallbackNode!!.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK)
+                } catch (_: Throwable) { false }
+                lastClickFailReason = if (fbOk) "Gesture not queued (fallback ACTION_CLICK ok)" else "Gesture not queued (fallback ACTION_CLICK failed)"
+                return fbOk
+            }
+            lastClickFailReason = "Gesture not queued (no clickable node)"
+            return false
         }
-        return queued
+        return true
     }
 
     private fun tapRandomHumanPointWithFallback(
@@ -513,14 +523,43 @@ class BookingAccessibilityService : AccessibilityService() {
         if (!targetNode.isVisibleToUser || !targetNode.isEnabled) return false
         val delay = 0L
         val dur = Random.nextLong(15L, 26L)
+        val thumbFallbackOk = java.util.concurrent.atomic.AtomicBoolean(false)
         val ok = try {
             if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.N) {
-                dispatchGesture(buildThumbImpressionGesture(rect, dur), null, gestureHandler)
+                val thumbCb = object : AccessibilityService.GestureResultCallback() {
+                    override fun onCompleted(gestureDescription: GestureDescription?) {
+                        inFlightUntil = 0L
+                    }
+                    override fun onCancelled(gestureDescription: GestureDescription?) {
+                        inFlightUntil = 0L
+                        val clicked = try { targetNode.performAction(AccessibilityNodeInfo.ACTION_CLICK) } catch (_: Throwable) { false }
+                        thumbFallbackOk.set(clicked)
+                        lastClickFailReason = if (clicked) "THUMB_FALLBACK_OK" else "THUMB_FALLBACK_FAILED"
+                    }
+                }
+                val thumbQueued = dispatchGesture(buildThumbImpressionGesture(rect, dur), thumbCb, gestureHandler)
+                if (!thumbQueued) {
+                    inFlightUntil = 0L
+                    val clicked = try { targetNode.performAction(AccessibilityNodeInfo.ACTION_CLICK) } catch (_: Throwable) { false }
+                    thumbFallbackOk.set(clicked)
+                    clicked
+                } else {
+                    true
+                }
             } else {
                 targetNode.performAction(AccessibilityNodeInfo.ACTION_CLICK)
             }
         } catch (_: Throwable) {
-            try { targetNode.performAction(AccessibilityNodeInfo.ACTION_CLICK) } catch (_: Throwable) { false }
+            val clicked = try { targetNode.performAction(AccessibilityNodeInfo.ACTION_CLICK) } catch (_: Throwable) { false }
+            thumbFallbackOk.set(clicked)
+            clicked
+        }
+        if (!ok && thumbFallbackOk.get()) {
+            lastClickFailReason = "THUMB_FALLBACK_OK"
+            return true
+        }
+        if (!ok && !thumbFallbackOk.get()) {
+            lastClickFailReason = "THUMB_FALLBACK_FAILED"
         }
         return ok
     }
